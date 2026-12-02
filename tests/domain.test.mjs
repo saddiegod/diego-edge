@@ -122,3 +122,19 @@ test('calendario agrupa resultados por día y mide drawdown diario', async () =>
   assert.equal(placementShare(100, 100), 0)
   assert.equal(placementShare(null, 100), null)
 })
+
+test('la configuración de prueba excluye Supabase de producción y claves privadas', async () => {
+  const { backendConfig } = await import('../src/data/backendConfig.js')
+  const key = 'sb_publishable_fixture_only'
+  const production = 'https://rqtdnapngdqhnewzdwzo.supabase.co'
+  assert.ok(backendConfig({}).problem)
+  assert.ok(backendConfig({ VITE_SUPABASE_URL: production, VITE_SUPABASE_PUBLISHABLE_KEY: key, VITE_VERCEL_ENV: 'preview' }).problem)
+  assert.ok(backendConfig({ VITE_SUPABASE_URL: production, VITE_SUPABASE_PUBLISHABLE_KEY: key }).problem)
+  assert.ok(backendConfig({ VITE_SUPABASE_URL: production, VITE_SUPABASE_PUBLISHABLE_KEY: key, VITE_VERCEL_ENV: 'production', VITE_VERCEL_GIT_COMMIT_REF: 'feature' }).problem)
+  assert.equal(backendConfig({ VITE_SUPABASE_URL: production, VITE_SUPABASE_PUBLISHABLE_KEY: key, VITE_VERCEL_ENV: 'production', VITE_VERCEL_GIT_COMMIT_REF: 'main' }).url, production)
+  for (const invalid of ['https://fixture-diego.supabase.co.attacker.test', 'https://fixture-diego.supabase.co/path', 'http://fixture-diego.supabase.co']) {
+    assert.ok(backendConfig({ VITE_SUPABASE_URL: invalid, VITE_SUPABASE_PUBLISHABLE_KEY: key }).problem)
+  }
+  assert.ok(backendConfig({ VITE_SUPABASE_URL: 'https://fixture-diego.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_example' }).problem)
+  assert.equal(backendConfig({ VITE_SUPABASE_URL: 'https://fixture-diego.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: key }).key, key)
+})

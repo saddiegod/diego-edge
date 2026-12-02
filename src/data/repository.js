@@ -37,9 +37,11 @@ export const fetchHistory = (owner) => allPages('diego_ledger_history', owner, [
 
 export async function sendWrite(write, signal) {
   const { p_id, p_kind, p_payload, p_revision, p_mutation } = write
-  const { data, error } = await supabase.rpc('diego_save_record', {
+  const { data, error, status } = await supabase.rpc('diego_save_record', {
     p_id, p_kind, p_payload, p_revision, p_mutation,
   }).abortSignal(signal)
-  if (error) throw new Error(error.message || 'No se pudo sincronizar.')
+  if (error) throw Object.assign(new Error('No se pudo sincronizar.'), {
+    rejected: status === 400 || status === 422,
+  })
   return data?.id != null ? data : null
 }

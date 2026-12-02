@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { addDays, dateTimeAt, dayLabel, mergedTime, minutesLabel } from '../domain/dates.js'
+import { addDays, dateTimeAt, dayLabel, mergedTime, minutesLabel, validDay } from '../domain/dates.js'
 import { dollarsInput, financialClass, legacyDay, placementShare, summarizeTournamentResults, tournamentStats, tournamentTotals, usd } from '../domain/finance.js'
 import { Card, Empty, Field, Icon, PageHeading } from './ui.jsx'
 
@@ -63,7 +63,8 @@ function TournamentCalendar({ month, update, data }) {
   const summary = days.filter((day) => data.has(day)).reduce((sum, day) => sum + data.get(day).profit, 0)
   return <details className="disclosure">
     <summary>Calendario de resultados</summary>
-    <Field label="Mes"><input type="month" value={month} onChange={(e) => { if (e.target.value) update(e.target.value) }} /></Field>
+    <Field label="Mes"><input type="month" value={month} pattern="[0-9]{4}-(0[1-9]|1[0-2])" placeholder="AAAA-MM"
+      onChange={(event) => { const next = event.target.value; if (validDay(next + '-01')) update(next) }} /></Field>
     <p className="subtle-line">Resultado del mes filtrado · {usd(summary, 'exceptZero')}</p>
     <div className="result-calendar">
       {days.map((day) => <div key={day}>
@@ -177,7 +178,9 @@ export function Sessions({ records, legacy, timer, today, open }) {
             <button className="record-button" onClick={() => open('session', { existing: record })}>
               <span><strong>{dateTimeAt(item.startedAt).replace('T', ' · ')}</strong>
                 <span>{item.endedAt ? minutesLabel(mergedTime(item.intervals) / 60000) : 'Sesión abierta'} · {attachedTournaments.length} torneos · {attachedHands.length} manos</span></span>
-              {item.cashResult != null && <strong className={financialClass(item.cashResult)}>{usd(item.cashResult, 'exceptZero')}</strong>}
+              {item.cashResult != null && <strong className={item.endedAt ? financialClass(item.cashResult) : 'muted'}>
+                {item.endedAt ? usd(item.cashResult, 'exceptZero') : 'Resultado pendiente de cierre'}
+              </strong>}
             </button>
             {(attachedTournaments.length > 0 || attachedHands.length > 0) && <details className="disclosure"><summary>Registros de esta sesión</summary>
               {attachedTournaments.length > 0 && <button className="text-button" onClick={() => { setSelectedSession(record.id); document.getElementById('tournament-list').scrollIntoView() }}>Filtrar torneos</button>}

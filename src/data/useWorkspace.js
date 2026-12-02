@@ -30,7 +30,7 @@ export function useWorkspace(owner) {
           currentSnapshot = await readSnapshot(owner)
           if (!signal.aborted && currentSnapshot) setSnapshot(currentSnapshot)
         }
-        let writes = await readWrites(owner)
+        const writes = await readWrites(owner)
         if (signal.aborted) return
         setPending(writes)
         if (!navigator.onLine) {
@@ -55,22 +55,29 @@ export function useWorkspace(owner) {
                 if (!signal.aborted) setSnapshot(currentSnapshot)
               }
             } else {
-              rejected[write.p_mutation] = 'Hay una versión más reciente en la nube.'
+              rejected[write.p_mutation] = {
+                conflict: true,
+                message: 'Tu cambio no se aplicó porque hay una versión diferente en la nube.',
+              }
             }
           } catch (error) {
+            if (error.rejected) {
+              rejected[write.p_mutation] = { conflict: false, message: 'La base rechazó este registro. Puedes exportarlo antes de quitarlo.' }
+              continue
+            }
             writeError = error.message
             break
           }
         }
         if (signal.aborted) return
-        writes = await readWrites(owner)
         const fresh = await fetchSnapshot(owner, signal, currentSnapshot ?? {})
+        const remaining = await readWrites(owner)
         if (signal.aborted) return
         currentSnapshot = fresh
         setSnapshot(fresh)
-        setPending(writes)
+        setPending(remaining)
         setConflicts(rejected)
-        setStatus(writeError ? 'Cambios pendientes de sincronizar' :
+        setStatus(writeError || remaining.length ? 'Cambios pendientes de sincronizar' :
           Object.keys(fresh.errors).length ? 'Datos parcialmente disponibles' : 'Sincronizado')
         await writeSnapshot(owner, fresh)
       } catch {

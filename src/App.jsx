@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase } from './supabase.js'
+import { setupProblem, supabase } from './supabase.js'
 import { deleteSnapshot } from './data/cache.js'
 import { exportJson, exportLegacyCsv } from './data/export.js'
 import { fetchHistory } from './data/repository.js'
@@ -106,12 +106,12 @@ function Settings({ user, snapshot, pending, conflicts, refresh, discard, open, 
       <Card title="Sincronización" icon="chart">
         {pending.length ? <ul className="plain-list">{pending.map((item) => <li key={item.p_mutation}>
           <strong>{item.p_payload.title || item.p_payload.day || 'Cambio guardado en este dispositivo'}</strong>
-          <span>{conflicts[item.p_mutation] ?? 'Pendiente de confirmar'}</span>
+          <span>{conflicts[item.p_mutation]?.message ?? 'Pendiente de confirmar'}</span>
           {conflicts[item.p_mutation] && <button className="text-button" onClick={() => {
-            if (window.confirm('¿Usar la versión de la nube y quitar este cambio del dispositivo? Puedes exportar los cambios pendientes primero.')) {
+            if (window.confirm('¿Quitar este cambio del dispositivo? Puedes exportar los cambios pendientes primero.')) {
               void discard(item.p_mutation).catch(() => setMessage('No se pudo quitar el cambio pendiente.'))
             }
-          }}>Usar versión de la nube</button>}
+          }}>{conflicts[item.p_mutation].conflict ? 'Usar versión de la nube' : 'Quitar cambio local'}</button>}
         </li>)}</ul> : <Empty>Sin cambios pendientes.</Empty>}
         <div className="button-row"><button onClick={() => void refresh()}>Sincronizar ahora</button></div>
         {message && pending.length > 0 && <p role="status">{message}</p>}
@@ -236,7 +236,7 @@ function Workspace({ user, onError }) {
         {notice && <p className="notice" role="status">{notice}</p>}
         {!loaded && <p role="status" className="notice">Cargando tus datos…</p>}
         {loaded && !snapshot?.records && <p className="notice" role="status">El almacenamiento de Diego aún no está disponible. Tu historial anterior se muestra cuando está accesible.</p>}
-        {snapshot && Object.keys(snapshot.errors).length > 0 && <details className="notice"><summary>Ver datos que faltan por sincronizar</summary>
+        {snapshot && Object.keys(snapshot.errors).length > 0 && <details className="notice"><summary>Algunos datos pueden estar desactualizados</summary>
           {Object.keys(snapshot.errors).map((key) => <p key={key}>{({ sessions: 'Sesiones históricas', habits: 'Diario y hábitos anteriores', records: 'Registros de Diego' })[key]}</p>)}
           <button onClick={() => void workspace.refresh()}>Reintentar</button>
         </details>}
@@ -259,7 +259,7 @@ function Workspace({ user, onError }) {
   </div>
 }
 
-export default function App() {
+function AuthenticatedApp() {
   const [session, setSession] = useState(undefined)
   const [authError, setAuthError] = useState('')
   useEffect(() => {
@@ -271,4 +271,15 @@ export default function App() {
   }, [])
   return session?.user ? <Workspace key={session.user.id} user={session.user} onError={setAuthError} />
     : <Login loading={session === undefined} authError={authError} />
+}
+
+export default function App() {
+  if (!setupProblem) return <AuthenticatedApp />
+  return <main className="login">
+    <div className="login-card">
+      <Brand />
+      <h1>Conexión pendiente</h1>
+      <p role="status">{setupProblem}</p>
+    </div>
+  </main>
 }

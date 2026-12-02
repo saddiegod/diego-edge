@@ -14,17 +14,13 @@ npm run lint
 npm run build
 ```
 
-La app usa el proyecto Supabase existente por defecto. Para comprobar cambios con una base separada, indica `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` juntos en `.env.local`. Usa una clave publicable. Los scripts automatizados de navegador interceptan las solicitudes a Supabase y usan datos de prueba.
+Configura una base aislada con `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en `.env.local`. El build queda sin conexión si faltan los valores. El proyecto Supabase de producción solo se admite en un build de Vercel **Production** de `main` con sus variables configuradas explícitamente.
 
-## Antes de publicar
+## Despliegue y migración
 
-1. Con acceso administrativo, ejecuta [la auditoría de metadatos](supabase/audit.sql). Respalda la base de producción y verifica la restauración en un proyecto separado.
-2. En el proyecto de prueba aplica [la migración de registros](supabase/migrations/202612020001_diego_records.sql). Confirma el acceso a las tablas históricas y el funcionamiento con dos cuentas aisladas.
-3. Verifica en Auth que la cuenta existente tenga acceso y deshabilita las altas públicas y el acceso anónimo. La interfaz permite iniciar sesión con una cuenta existente.
-4. Tras validar y sustituir la app anterior, ejecuta [la protección de tablas heredadas](supabase/protect_legacy_after_cutover.sql) según los permisos identificados. El script presupone columnas `user_id` UUID y limita a lectura los permisos del cliente sobre tablas heredadas. Comprueba los permisos efectivos, incluidos los permisos de columna y roles personalizados si existen.
-5. Publica en la infraestructura vinculada al repositorio y valida el flujo real en escritorio y en la PWA instalada. Durante el despliegue coordina el retiro del cliente anterior, que intentaba borrar hábitos y notas al cambiar de día.
+Sigue [STAGING.md](STAGING.md) para activar el despliegue Preview con una base separada y verificar el respaldo de producción. Los flujos de navegador se prueban contra PostgreSQL local con Auth y HTTP simulados. La versión anterior conserva sus tablas hasta un corte validado.
 
-La app ofrece un respaldo JSON y un CSV de historial, con registros archivados. Para restauración completa utiliza el respaldo de la base en un proyecto de prueba y compara conteos y revisiones. La interfaz de importación queda pendiente. El reemplazo de un despliegue conserva las tablas nuevas y el historial original.
+El respaldo de la interfaz JSON y el CSV son exportaciones de aplicación. La restauración completa se comprueba desde el respaldo de la base en un proyecto aparte.
 
 ## Instalación y offline
 

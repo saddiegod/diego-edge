@@ -1,11 +1,20 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { setTimeout } from 'node:timers/promises'
-import { preview } from 'vite'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { build, preview } from 'vite'
+import { asUser, createTestDatabase, owner, saveRecord } from './testDatabase.mjs'
 
-const server = await preview({ preview: { host: '127.0.0.1', port: 4185, strictPort: true } })
+const outDir = await mkdtemp(join(tmpdir(), 'diego-build-'))
+const config = { build: { outDir, emptyOutDir: true } }
+process.env.VITE_SUPABASE_URL = 'https://fixture-diego.supabase.co'
+process.env.VITE_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_fixture_only'
+await build(config)
+
+const server = await preview({ ...config, preview: { host: '127.0.0.1', port: 4185, strictPort: true } })
 const base = 'http://127.0.0.1:4185'
 let browser
 try {
@@ -17,50 +26,75 @@ try {
   await server.close()
   throw error
 }
-const owner = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-const legacy = [
-  { user_id: owner, id: 1786485600000, type: 'cash', amount: '1.00', date: '11 ago', archived: false, note: 'fixture cash' },
-  { user_id: owner, id: 1786485600001, type: 'sports', amount: 500, date: '11 ago', archived: true, note: 'fixture sports' },
-  { user_id: owner, id: 1786485600002, type: 'leak', amount: 0, date: '11 ago', archived: false, note: 'fixture review' },
-]
 const user = { id: owner, aud: 'authenticated', role: 'authenticated', email: 'fixture@example.test',
   app_metadata: {}, user_metadata: { base_capital: { poker: 50 }, accent: '#b3adff' } }
 const token = 'eyJhbGciOiJIUzI1NiJ9.' + Buffer.from(JSON.stringify({ sub: owner, exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url') + '.sig'
-const records = new Map()
-const histories = []
+const db = await createTestDatabase()
 const errors = []
+const screenshots = process.env.DIEGO_SCREENSHOTS
 let failSave = false
+let rejectAmount = null
+const tables = {
+  '/rest/v1/sessions': ['sessions', 'id'],
+  '/rest/v1/daily_habits': ['daily_habits', 'id'],
+  '/rest/v1/diego_records': ['diego_records', 'id'],
+  '/rest/v1/diego_ledger_history': ['diego_ledger_history', 'record_id, revision'],
+}
+const count = async (kind) => (await db.query('select count(*)::int as n from public.diego_records where kind = $1', [kind])).rows[0].n
+
 async function mock(context) {
   await context.route('https://api.frankfurter.dev/**', (route) => route.fulfill({ json: { date: '2026-12-02', rates: { MXN: 20 } } }))
-  await context.route('https://*.supabase.co/**', async (route) => {
+  await context.route('https://fixture-diego.supabase.co/**', async (route) => {
     const url = new URL(route.request().url())
-    if (url.pathname === '/auth/v1/token') return route.fulfill({ json: { access_token: token, refresh_token: 'local-test-refresh',
-      token_type: 'bearer', expires_in: 3600, user } })
+    if (url.pathname === '/auth/v1/token') {
+      const input = route.request().postDataJSON()
+      if (input.email !== user.email || input.password !== 'fixture-password') {
+        return route.fulfill({ status: 400, json: { code: 'invalid_credentials', message: 'Invalid login credentials' } })
+      }
+      return route.fulfill({ json: { access_token: token, refresh_token: 'local-test-refresh',
+        token_type: 'bearer', expires_in: 3600, user } })
+    }
     if (url.pathname === '/auth/v1/logout') return route.fulfill({ status: 204 })
+    assert.equal(route.request().headers().authorization, 'Bearer ' + token)
     if (url.pathname === '/rest/v1/rpc/diego_save_record') {
       if (failSave) return route.fulfill({ status: 503, json: { message: 'Test failure' } })
       const input = route.request().postDataJSON()
-      const old = records.get(input.p_id)
-      if (old?.mutation_id === input.p_mutation) return route.fulfill({ json: old })
-      if ((old?.revision ?? 0) !== input.p_revision) return route.fulfill({ json: null })
-      const row = { user_id: owner, kind: input.p_kind, payload: input.p_payload, id: input.p_id,
-        revision: input.p_revision + 1, mutation_id: input.p_mutation, updated_at: new Date().toISOString() }
-      records.set(row.id, row)
-      if (['settings', 'session', 'tournament', 'transaction'].includes(row.kind)) histories.push(row)
-      return route.fulfill({ json: row })
+      if (input.p_payload.amount === rejectAmount) return route.fulfill({ status: 400, json: { message: 'Rejected fixture' } })
+      try {
+        const row = await asUser(db, owner, (tx) => saveRecord(tx, input))
+        return route.fulfill({ json: row })
+      } catch (error) {
+        return route.fulfill({ status: 400, json: { code: error.code, message: 'Invalid test record' } })
+      }
     }
-    const tables = {
-      '/rest/v1/sessions': legacy, '/rest/v1/daily_habits': [{ id: 'journal', note: 'fixture note' }],
-      '/rest/v1/diego_records': [...records.values()], '/rest/v1/diego_ledger_history': histories,
+    if (url.pathname in tables) {
+      const [table, order] = tables[url.pathname]
+      const limit = Number(url.searchParams.get('limit') ?? 250)
+      const offset = Number(url.searchParams.get('offset') ?? 0)
+      const { rows } = await asUser(db, owner, (tx) => tx.query(
+        'select * from public.' + table + ' order by ' + order + ' limit $1 offset $2', [limit, offset]))
+      return route.fulfill({ json: rows })
     }
-    if (url.pathname in tables) return route.fulfill({ json: tables[url.pathname] })
     throw new Error('Unexpected request to ' + url.pathname)
   })
 }
+
+async function inspect(page, layout) {
+  const widths = await page.evaluate(() => [document.documentElement.clientWidth, document.documentElement.scrollWidth])
+  assert.equal(widths[0], widths[1], 'Sin desbordamiento horizontal en ' + layout)
+  if (screenshots) {
+    await mkdir(screenshots, { recursive: true })
+    await page.screenshot({ path: join(screenshots, layout + '.png'), fullPage: true })
+  }
+}
+
 async function signIn(page) {
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(base)
   await page.getByLabel('Correo electrónico').fill(user.email)
+  await page.getByLabel('Contraseña').fill('contraseña-incorrecta')
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click()
+  await page.getByRole('alert').getByText('Revisa el correo y la contraseña de tu cuenta.').waitFor()
   await page.getByLabel('Contraseña').fill('fixture-password')
   await page.getByRole('button', { name: 'Iniciar sesión' }).click()
   await page.getByRole('button', { name: 'Sincronizado' }).waitFor()
@@ -75,17 +109,23 @@ try {
   const page = await phone.newPage()
   await signIn(page)
   await page.getByText('$51.00', { exact: false }).first().waitFor()
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  await inspect(page, 'mobile-home')
 
   await page.getByRole('button', { name: 'Registrar', exact: true }).click()
+  await inspect(page, 'mobile-quick')
   await form(page).getByRole('button', { name: 'Registrar depósito' }).click()
+  await inspect(page, 'mobile-deposit')
   await form(page).getByLabel('Monto (USD)').fill('10.25')
   await save(page)
   await page.getByText('$61.25', { exact: false }).first().waitFor()
   await synced(page)
 
+  await page.getByRole('button', { name: /Ver detalle/ }).click()
+  await inspect(page, 'mobile-bankroll')
   await nav(page, 'Sesiones').click()
+  await inspect(page, 'mobile-sessions')
   await page.getByRole('button', { name: 'Registrar torneo', exact: true }).click()
+  await inspect(page, 'mobile-tournament')
   await form(page).getByLabel('Nombre').fill('Mini Heater')
   await form(page).getByLabel('Buy-in por entrada con comisión (USD)').fill('2.50')
   await form(page).getByLabel('Reentradas').fill('1')
@@ -97,7 +137,10 @@ try {
   await form(page).getByLabel('Bounties (USD)').fill('1')
   await save(page)
   await page.getByText('70.0%').waitFor()
-  assert.equal([...records.values()].filter((row) => row.kind === 'tournament').length, 1)
+  await page.getByText('Calendario de resultados', { exact: true }).click()
+  await page.getByLabel('Mes', { exact: true }).fill('2026-12')
+  await page.getByText(/Resultado del mes filtrado/).waitFor()
+  assert.equal(await count('tournament'), 1)
 
   await page.getByRole('button', { name: 'Iniciar', exact: true }).click()
   await page.getByRole('button', { name: 'Pausar' }).click()
@@ -107,15 +150,16 @@ try {
   await form(page).waitFor({ state: 'hidden' })
   await page.getByText(/0 min · 0 torneos/).waitFor()
   await synced(page)
-  assert.equal([...records.values()].filter((row) => row.kind === 'session').length, 1)
+  assert.equal(await count('session'), 1)
 
   await phone.setOffline(true)
   await nav(page, 'Mental').click()
+  await inspect(page, 'mobile-mental')
   await page.getByRole('button', { name: 'Añadir nota' }).click()
   await form(page).getByLabel('Nota privada').fill('Registro offline')
   await save(page)
   await page.getByRole('button', { name: /1 pendiente/ }).waitFor()
-  assert.equal([...records.values()].filter((row) => row.kind === 'journal').length, 0)
+  assert.equal(await count('journal'), 0)
   await phone.setOffline(false)
   await page.getByText('Registro offline', { exact: true }).waitFor()
 
@@ -132,6 +176,7 @@ try {
   await page.getByText('Realizado · 1 h 20 min').waitFor()
 
   await nav(page, 'Laboratorio').click()
+  await inspect(page, 'mobile-lab')
   await page.getByLabel('Vincular una grabación local').setInputFiles(fileURLToPath(new URL('./sample.webm', import.meta.url)))
   await page.waitForFunction(() => document.querySelector('video')?.readyState > 0)
   await page.getByRole('button', { name: 'Registrar mano en este punto' }).click()
@@ -153,6 +198,9 @@ try {
   await second.getByText('$64.75', { exact: false }).first().waitFor()
   await second.evaluate(() => navigator.serviceWorker.ready)
   await second.waitForFunction(() => navigator.serviceWorker.controller != null)
+  const cdp = await desktop.newCDPSession(second)
+  assert.deepEqual((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors, [])
+  await cdp.detach()
   const manifest = await (await second.request.get(base + '/manifest.webmanifest')).json()
   assert.equal(manifest.name, 'Diego')
   assert.equal(manifest.display, 'standalone')
@@ -162,7 +210,16 @@ try {
   await second.getByText('$64.75', { exact: false }).first().waitFor()
   await desktop.setOffline(false)
 
+  for (const [label, key] of [['Sesiones', 'sessions'], ['Laboratorio', 'lab'], ['Mental', 'mental'], ['Inicio', 'home']]) {
+    await nav(second, label).click()
+    await inspect(second, 'desktop-' + key)
+  }
+  await second.getByRole('button', { name: /Ver detalle/ }).click()
+  await inspect(second, 'desktop-bankroll')
+  await second.getByRole('button', { name: 'Configuración', exact: true }).first().click()
+  await inspect(second, 'desktop-settings')
   await page.getByRole('button', { name: 'Configuración', exact: true }).last().click()
+  await inspect(page, 'mobile-settings')
   const csv = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Exportar historial CSV' }).click()
   const csvDownload = await csv
@@ -182,16 +239,40 @@ try {
   await save(page)
   await page.getByText('Pendiente de confirmar', { exact: true }).waitFor()
   await setTimeout(500)
-  assert.equal([...records.values()].filter((row) => row.kind === 'transaction').length, 1)
+  assert.equal(await count('transaction'), 1)
   failSave = false
   await page.getByRole('button', { name: 'Sincronizar ahora' }).click()
   await page.getByText('Sin cambios pendientes.').waitFor()
-  assert.equal([...records.values()].filter((row) => row.kind === 'transaction').length, 2)
+  assert.equal(await count('transaction'), 2)
+  await second.getByRole('button', { name: 'Sincronizar ahora' }).click()
+  await synced(second)
+  await nav(second, 'Inicio').click()
+  await second.getByText('$62.75', { exact: false }).first().waitFor()
+  await page.reload()
+  await page.getByText('$62.75', { exact: false }).first().waitFor()
+  rejectAmount = 123
+  await page.getByRole('button', { name: 'Registrar', exact: true }).click()
+  await form(page).getByRole('button', { name: 'Registrar depósito' }).click()
+  await form(page).getByLabel('Monto (USD)').fill('1.23')
+  await save(page)
+  await page.getByRole('button', { name: /1 pendiente/ }).waitFor()
+  await page.getByRole('button', { name: 'Registrar', exact: true }).click()
+  await form(page).getByRole('button', { name: 'Registrar depósito' }).click()
+  await form(page).getByLabel('Monto (USD)').fill('2.25')
+  await save(page)
+  await page.getByText('$65.00', { exact: false }).first().waitFor()
+  await page.getByRole('button', { name: 'Configuración', exact: true }).last().click()
+  await page.getByText(/La base rechazó este registro/).waitFor()
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Quitar cambio local' }).click()
+  await page.getByText('Sin cambios pendientes.').waitFor()
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
   await page.getByRole('heading', { name: 'Acceso privado' }).waitFor()
   assert.deepEqual(errors, [])
-  console.log('Chromium: acceso, móvil 390, edición, cronómetro, conflicto de cartas, reproducción, sincronización simulada, offline, 503, exportaciones y PWA pasan.')
+  console.log('Chromium: pantallas móvil/escritorio, acceso, flujos, persistencia en PostgreSQL local, sincronización entre perfiles, offline, 503, exportaciones y PWA pasan.')
 } finally {
   await browser.close()
   await server.close()
+  await db.close()
+  await rm(outDir, { recursive: true, force: true })
 }
