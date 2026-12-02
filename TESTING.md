@@ -26,3 +26,9 @@ Si ya hay Chromium disponible, `PLAYWRIGHT_CHROMIUM_EXECUTABLE` permite elegir e
 - Verificar respaldo y restauración, roles y políticas de las tablas existentes, configuración de Auth y compatibilidad de la migración.
 - Probar con la cuenta existente en dos dispositivos, sincronización real, Safari iOS, instalación desde pantalla de inicio y Edge/Windows. No se dispuso de un iPhone físico. Una prueba de instalabilidad en Chromium no sustituye abrir la PWA instalada desde Safari.
 - Confirmar acceso a la API de tipo de cambio desde la infraestructura efectiva y revisar la cotización visible.
+
+## Diego 0.2
+
+Pruebas unitarias añadidas para periodos, serie de saldo, rendimiento por hora con intervalos solapados, categorías de Hold’em, desempates, equity ponderada, simulación, outs, bloqueadores, ICM, botes secundarios y hábitos. La prueba de navegador cubre también el selector de periodos, la edición rápida de resultados, la evaluación posterior, la agenda diaria, el cálculo de equity, una reconstrucción guardada y un ejercicio. Se mantienen las pruebas de RLS, respaldo, persistencia entre perfiles y PWA.
+
+La instalación en iPhone, la configuración de Supabase alojado y el video para cada códec dependen del dispositivo real. Las pruebas de navegador usan 390 y 1366 px con el mismo esquema de prueba y el backend SQL local.

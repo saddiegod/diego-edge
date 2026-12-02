@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { addDays, dayLabel, minutesLabel } from '../domain/dates.js'
 import { balanceHistory, exposure, financeWindow, financialClass, profitBetween, summarizeTournamentResults, tournamentStats, usd, wholeNumber, centsFrom } from '../domain/finance.js'
-import { CATEGORIES, isScheduled } from '../domain/planning.js'
+import { categoryKey, categoryLabel, isScheduled } from '../domain/planning.js'
 import { Card, Empty, Field, Icon, MoneyField, PageHeading, TextField } from './ui.jsx'
 
 const PERIODS = { 7: '7 días', 30: '30 días', 90: '90 días', year: 'Año', all: 'Todo' }
@@ -80,7 +80,7 @@ export function Dashboard({ today, model, settings, rate, records, totals, navig
     </Card>,
     today: <Card title="Hoy" icon="sessions" action={<button className="text-button" onClick={() => open('activity')}>Añadir actividad</button>}>
       {todayItems.length ? <ul className="plain-list">{todayItems.map(({ id, payload }) =>
-        <li key={id}><strong>{payload.title}</strong><span>{CATEGORIES[payload.category]} · {minutesLabel(payload.planned)}</span></li>)}</ul>
+        <li key={id}><strong>{payload.title}</strong><span>{categoryLabel(categoryKey(payload))} · {minutesLabel(payload.planned)}</span></li>)}</ul>
         : <Empty>Sin actividades para hoy.</Empty>}
       {activityNext && <p className="subtle-line">Próxima · {dayLabel(activityNext.day)} · {activityNext.record.payload.title}</p>}
     </Card>,
@@ -126,7 +126,10 @@ export function Bankroll({ model, settings, records, open }) {
     const minimum = reserve ? centsFrom(reserve) : settings.reserve ?? 0
     buyIns = wholeNumber(reference, 1, 10000)
     const combination = options.map((price) => ({ price: centsFrom(price), count: wholeNumber(prices[price] || '0', 0, 10000) }))
-    if (customCount) combination.push({ price: centsFrom(customPrice), count: wholeNumber(customCount, 0, 10000) })
+    if (customCount) {
+      const count = wholeNumber(customCount, 0, 10000)
+      if (count) combination.push({ price: centsFrom(customPrice), count })
+    }
     if (amount != null) scenario = exposure(amount, minimum, combination)
   } catch (failure) { error = failure.message }
   return <>
@@ -161,7 +164,7 @@ export function Bankroll({ model, settings, records, open }) {
         </div>
         <div className="exposure-grid">{options.map((price) => <div key={price}>
           <TextField label={'Entradas de $' + price} type="number" inputMode="numeric" min="0" max="10000" placeholder="0" value={prices[price] ?? ''} onChange={(e) => setPrices({ ...prices, [price]: e.target.value })} />
-          {amount > 0 && <small>{Math.floor(amount / centsFrom(price))} buy-ins eq.</small>}
+          {amount != null && <small>{Math.max(0, Math.floor(amount / centsFrom(price)))} buy-ins eq.</small>}
         </div>)}</div>
         <div className="form-grid">
           <MoneyField label="Otro buy-in (USD)" value={customPrice} onChange={(e) => setCustomPrice(e.target.value)} />

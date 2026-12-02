@@ -35,3 +35,11 @@ Un widget de pantalla de inicio en iOS requeriría una extensión de una app con
 ## Documentación
 
 [Fases](ROADMAP.md) · [Decisiones y auditoría](NOTAS.md) · [Evidencia](SCIENCE.md) · [Fórmulas](MATH.md) · [Pruebas](TESTING.md) · [Cambios](CHANGELOG.md)
+
+## Diego 0.2
+
+Inicio filtra el historial por 7, 30 o 90 días, año natural y periodo completo. Configuración permite fijar capital inicial, reserva, límites y ordenar tarjetas. Sesiones incluye acceso a sus torneos y a la evaluación posterior. Mental reúne agenda diaria y semanal, hábitos, protocolos e informes.
+
+Laboratorio es para después de jugar. Incluye Replay local, una reconstrucción NLHE de hasta nueve jugadores, biblioteca y Academia. Las cartas desconocidas permanecen vacías. El reproductor recupera su posición al volver a seleccionar el archivo en el mismo dispositivo. La base sincroniza manos y sus referencias, mientras que el video, las marcas sin mano, el último punto visto y los recordatorios de estudio se quedan en el dispositivo.
+
+La versión 0.2 usa el mismo esquema y flujo de guardado que el Preview anterior. Conserva la URL, la clave publicable y la configuración de entorno que ya configuraste. El [procedimiento de Preview](STAGING.md) sigue siendo el punto de partida si cambias de proyecto de pruebas.

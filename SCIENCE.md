@@ -15,3 +15,11 @@
 - Frankfurter. [Documentación de API v1](https://frankfurter.dev/v1/). Cotización diaria de referencia USD/MXN con fecha publicada y respaldo de la última respuesta local.
 
 Quedan pendientes la revisión de otras intervenciones, la bibliografía específica sobre póker y juego responsable y cualquier análisis causal sobre los registros del usuario.
+
+## Rutinas y evaluaciones de 0.2
+
+- **Restricción de sueño.** El metaanálisis de Wüst y colaboradores reunió 44 estudios y encontró más somnolencia y deterioro de atención sostenida tras una noche de sueño restringido. La rutina de Diego ayuda a registrar cómo llegas a jugar. No establece una cantidad universal de sueño ni un umbral de aptitud. [Referencia](https://pubmed.ncbi.nlm.nih.gov/38759474/).
+- **Fatiga y pausas.** Albulescu y colaboradores observaron efectos pequeños en vigor y fatiga, con resultados generales de rendimiento menos claros. Levantarse, mirar a lo lejos y tomar agua según necesidad son sugerencias del protocolo. No se estiman efectos sobre el ROI. [Referencia](https://doi.org/10.1371/journal.pone.0272460).
+- **Ejercicio.** La revisión paraguas de Singh y colaboradores encontró beneficios promedio sobre cognición, memoria y función ejecutiva en poblaciones y programas diversos. Incluir movimiento en la agenda es una extrapolación prudente. [Referencia](https://pubmed.ncbi.nlm.nih.gov/40049759/).
+- **Regulación emocional.** El metaanálisis de Webb, Miles y Sheeran encontró diferencias según la estrategia y su aplicación. La sugerencia de parar y reconsiderar una decisión más tarde se usa como estrategia personal. [Referencia](https://pubmed.ncbi.nlm.nih.gov/22582737/).
+- **Juego responsable.** El reporte incluye acceso a recursos oficiales de México. La pausa y las escalas de registro son decisiones de autocuidado, sin puntuación diagnóstica. [Recursos](https://juegosysorteos.gob.mx/es/Juegos_y_Sorteos/Preguntas_de_Ludopatia_).

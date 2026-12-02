@@ -20,3 +20,17 @@
 | EV del call frente a foldear | Equity × bote final − call. Equity significa proporción esperada del bote. Se supone showdown, sin apuestas futuras, rake adicional ni ICM. |
 
 Los periodos se calculan en Ciudad de México y el inicio semanal es el lunes. Se muestra el número de registros utilizados y la UI distingue torneos abiertos de resultados cerrados. No se estima ROI histórico a partir de pérdidas ni BB/100 a partir de horas.
+
+## Cálculos de 0.2
+
+- **Serie financiera.** El inicio de un periodo hereda aportaciones, retiros y demás cambios de saldo anteriores. Cada salto es el cambio neto del día, con los mismos supuestos del saldo disponible. Los registros sin fecha impiden graficar el saldo histórico completo. Los periodos se expresan en días de CDMX.
+- **Beneficio por hora.** Neto de cash registrado y torneos cerrados vinculados a sesiones cerradas ÷ unión temporal de esas sesiones. Un torneo pendiente vinculado deja el indicador sin calcular. No se suman horas simultáneas ni se incluyen bonos o movimientos.
+- **Evaluación de Hold’em.** Ordena categorías y usa desempates lexicográficos hasta cinco cartas. Trata el as bajo en A-2-3-4-5. Una mano de siete cartas usa su mejor subconjunto de cinco. La escala interna codifica la categoría y hasta cinco componentes de desempate en base 15.
+- **Combinatoria.** C(n,k) cuenta subconjuntos sin orden. Para analizar equity se retiran cartas propias, comunitarias y de la combinación rival. Se excluyen combinaciones rivales incompatibles con las cartas conocidas y luego se normalizan sus pesos.
+- **Equity heads-up.** Victorias + ½ de los empates, ponderado y dividido por la masa total. Se enumeran todos los tableros posibles si el coste es de hasta 24,000 evaluaciones. Por encima se muestrean 4,000 iteraciones por defecto y se muestra 1.96 × error estándar aproximado, con observaciones 0, ½ o 1. Este intervalo describe variabilidad del muestreo y depende del rango ingresado.
+- **Outs inmediatos.** Con un rival conocido y yendo detrás en flop o turn, enumera cartas de la próxima calle que te ponen estrictamente por delante. El dato de flop admite cambios posteriores.
+- **SPR.** Stack efectivo ÷ bote positivo. Usa la misma unidad en ambos campos.
+- **Botes secundarios.** Cada nivel de contribución genera un tramo con quienes lo cubren. Los retirados siguen financiando el bote, pero no compiten por él. Un tramo de un solo contribuyente se muestra como no igualado. En showdown solo se nombran ganadores cuando constan las cartas necesarias, o si queda un solo jugador.
+- **ICM.** Para cada posición, la probabilidad condicional de cada jugador es su stack dividido entre las fichas de los jugadores restantes. El algoritmo recorre los órdenes posibles y pondera los premios. Admite dos a nueve jugadores y no modela ventaja posicional, habilidad, bounties o apuestas futuras.
+
+Referencias: Michael Acevedo, *Modern Poker Theory*, «Pot Odds and Outs», «Stack to Pot Ratio (SPR)» y «The Independent Chip Model (ICM)», en el PDF proporcionado. Se verificó la regla de las mejores cinco cartas en [PokerStars](https://www.pokerstars.com/poker/games/rules/hand-rankings/). El contenido y los ejercicios de Diego son originales.

@@ -180,7 +180,9 @@ export function balanceHistory(events, opening, { start, end }) {
 }
 
 export function coveredProfit(sessions, tournaments) {
-  const closed = sessions.filter(({ payload: p }) => p.endedAt && mergedTime(p.intervals ?? []) > 0)
+  const linkedIds = new Set(tournaments.map(({ payload }) => payload.sessionId))
+  const closed = sessions.filter(({ id, payload: p }) => p.endedAt && mergedTime(p.intervals ?? []) > 0
+    && (p.cashResult != null || linkedIds.has(id)))
   const ids = new Set(closed.map(({ id }) => id))
   const linked = tournaments.filter(({ payload }) => ids.has(payload.sessionId))
   const hours = mergedTime(closed.flatMap(({ payload }) => payload.intervals)) / 3600000

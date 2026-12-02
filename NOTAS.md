@@ -28,3 +28,12 @@ Base auditada: `bc6fcee` en `saddiegod/diego-edge`.
 - Un torneo abierto reserva su coste para mostrar el capital disponible. Su resultado participa de las ganancias y del ROI cuando se registra el cierre. Para evitar contabilizar dos veces, el resultado libre en una sesión corresponde solo a cash.
 - La fecha de registro histórica se reconstruye desde el ID únicamente cuando parece un timestamp y no hay fecha completa. Los meses antiguos no se mezclan. La duración histórica sin intervalos queda visible en el CSV y fuera del total moderno de tiempo real.
 - La auditoría administrativa, el cierre de altas, la migración remota y la validación en el despliegue permanecen pendientes de acceso autorizado.
+
+## Decisiones de 0.2
+
+- Ampliaciones compatibles mediante campos opcionales de los JSON ya existentes. Se preservan las referencias de Replay, los registros anteriores y las preferencias de tarjetas. Sin migración adicional ni actualización de variables.
+- Ganancia por hora usa las sesiones cerradas con tiempo medible y sus torneos vinculados. No atribuye registros sin sesión ni decanta mesas finales a partir de un número supuesto de asientos.
+- Las grabaciones, marcas independientes y posición de reproducción se conservan en el navegador. No se transmite el archivo. Guardar una mano vincula nombre, referencia y segundo con el registro sincronizado.
+- Las acciones NLHE estándar siguen el turno de mesa. Los formatos con reglas excepcionales de sala, antes distintos al individual, straddles, cash-out y fichas impares quedan fuera. El resultado se oculta en el constructor y en las fichas durante el repaso.
+- Las evaluaciones y pausas son herramientas personales. La pausa detiene el inicio o la reanudación del cronómetro en Diego y permite registrar retrospectivamente. La aplicación no controla servicios de terceros.
+- Verificación de Supabase mediante PostgreSQL local y transporte de prueba. El usuario confirmó acceso al Preview ya conectado. La sesión autenticada del usuario y sus datos reales quedaron fuera de la prueba automatizada.

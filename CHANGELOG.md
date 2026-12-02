@@ -16,3 +16,11 @@
 - Escritura exclusivamente por RPC, aislamiento por cuenta y reintentos que reconocen un cambio confirmado aunque exista una revisión posterior.
 - Fallos individuales de sincronización conservados y visibles sin inutilizar la cola. Aclaración de saldos pendientes y validación del selector de mes.
 - Pruebas en dos perfiles con SQL real local, revisión visual, instalación en Chromium y ensayo de restauración automatizado.
+
+## Diego 0.2
+
+- Inicio financiero filtrable, tarjetas editables, exposición con referencias y límite propio, y sesiones con edición directa de torneos.
+- Replay con marcas y reanudación local. Reconstrucción NLHE, botes por contribución, revisión paso a paso y resultado oculto por defecto.
+- Motor de estudio con ranking, equity heads-up, outs, combinaciones, SPR e ICM. Diez lecciones y práctica de pot odds.
+- Agenda diaria y semanal, hábitos, evaluaciones posteriores, pausa voluntaria y primeros informes.
+- Compatibilidad con los registros, migraciones y entorno existentes.

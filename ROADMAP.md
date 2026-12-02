@@ -24,3 +24,17 @@
 | 5 | Pot odds y EV con equity aportada por el usuario. | Evaluador, equity, rangos ponderados, simulación e ICM. |
 | 6 | Ejercicio original independiente de pot odds. | Catálogo de lecciones, repaso y ejercicios con manos propias. |
 | 7–8 | Pendientes. Exportación inicial de datos disponible. | Restauración desde la interfaz, informes, investigación, simulación de varianza y póker virtual. |
+
+## 0.2
+
+| Área | Entregado | Pendiente |
+| --- | --- | --- |
+| Inicio y bankroll | Periodos, saldo histórico, métricas, capital inicial, tarjetas, comparación hipotética y límite por combinación | Conciliación con respaldo real antes del corte de producción |
+| Sesiones | Alta manual y cronómetro, acceso a torneos, edición de pendientes, mesas finales explícitas y rendimiento por hora con cobertura declarada | Importación histórica, métricas por hora filtrables y posiciones históricas |
+| Replay y biblioteca | Reanudación local, marcas, referencias, reconstrucción y ejercicios con manos guardadas | Sincronización de marcas independientes, varios formatos y persistencia de borradores entre dispositivos |
+| NLHE y motor | Acciones habituales, botes secundarios, evaluador, equity heads-up con combinaciones ponderadas, outs inmediatos, combinatoria, EV, SPR e ICM | Reglas de sala excepcionales, reparto de fichas impares, equity multiway y análisis configurable de rake/bounties |
+| Academia | Diez lecciones, entrenador inicial de pot odds y repaso opcional local | Ejercicios aleatorios adicionales y progreso entre dispositivos |
+| Mental | Evaluaciones, rutinas, pausa voluntaria y recursos | Histórico ampliado de tendencias y validación en dispositivo real |
+| Agenda e informes | Vista diaria/semanal, recurrencia, horarios, categorías propias, hábitos y resumen semanal/mensual | Exportación de informes, tendencias y agenda externa |
+
+Producción continúa en espera de verificación de respaldo y aprobación. Esta versión no incluye el juego virtual, un solver, captura automática, asistencia en vivo, multijugador ni monetización.

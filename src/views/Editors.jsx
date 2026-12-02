@@ -27,7 +27,12 @@ function requireDay(day) {
   return day
 }
 
-function SessionFields({ item }) {
+const reviewFields = {
+  frustration: 'Frustración', tilt: 'Tilt', fatigue: 'Cansancio', focus: 'Concentración',
+  discipline: 'Disciplina', decisions: 'Calidad percibida de las decisiones',
+}
+
+function SessionFields({ item, reviewing }) {
   const defaultStart = dateTimeAt()
   return <>
     <div className="form-grid">
@@ -43,6 +48,17 @@ function SessionFields({ item }) {
     <p className="muted">{item.fromTimer ? 'El cronómetro registró intervalos exactos. Se conservan si mantienes las horas y pausas.' :
       'Los resultados de torneos se registran por separado. Usa el campo de efectivo únicamente para cash.'}</p>
     <Field label="Notas"><textarea name="note" maxLength="4000" defaultValue={item.note} /></Field>
+    <details className="disclosure" open={reviewing || undefined}><summary>Evaluación posterior</summary>
+      <p className="muted">Escalas personales de 1 a 5. Evalúa el proceso, con independencia del saldo.</p>
+      <div className="form-grid">
+        {Object.entries(reviewFields).map(([key, label]) => <TextField key={key} label={label + ' (1–5)'} name={'review_' + key}
+          type="number" min="1" max="5" defaultValue={item.review?.[key] ?? ''} />)}
+        <TextField label="Descansos realizados" name="review_breaks" type="number" min="0" max="100" defaultValue={item.review?.breaks ?? ''} />
+        <Field label="Respeto de límites"><select name="review_limits" defaultValue={item.review?.limits ?? ''}>
+          <option value="">Sin evaluar</option><option value="yes">Respetados</option><option value="no">Superé un límite</option>
+        </select></Field>
+      </div>
+    </details>
   </>
 }
 
@@ -63,7 +79,13 @@ function collectSession(form, item) {
     throw new Error('Las pausas deben ser menores que la duración de la sesión.')
   }
   const intervals = preserveIntervals ? item.intervals : endedAt == null ? [] : [[startedAt, endedAt - breakMinutes * 60000]]
+  const review = Object.fromEntries(Object.keys(reviewFields).map((key) => [key, optionalWhole(form, 'review_' + key, 1, 5)]))
+  review.breaks = optionalWhole(form, 'review_breaks', 0, 100)
+  review.limits = valueOf(form, 'review_limits') || null
+  const hasReview = Object.values(review).some((value) => value != null)
+  if (hasReview && endedAt == null) throw new Error('Indica la hora de fin para guardar la evaluación posterior.')
   return {
+    review: hasReview ? review : null,
     day: dayAt(startedAt), startedAt: preserveIntervals ? item.startedAt : startedAt,
     endedAt: preserveIntervals ? item.endedAt : endedAt, intervals, breakMinutes,
     fromTimer: Boolean(preserveIntervals),
@@ -166,6 +188,7 @@ function PreferenceFields({ item }) {
       <MoneyField name="reserve" label="Reserva personal (USD)" defaultValue={dollarsInput(item.reserve)} />
       <MoneyField name="moneyLimit" label="Límite personal por combinación (USD)" defaultValue={dollarsInput(item.moneyLimit)} />
       <TextField name="hours" label="Límite semanal de póker (horas)" type="number" min="0.25" max="168" step=".25" defaultValue={item.limit ? item.limit / 60 : ''} />
+      <TextField name="pauseUntil" label="Pausa voluntaria hasta (día inclusive)" type="date" defaultValue={item.pauseUntil ?? ''} />
       <TextField name="accent" label="Color de acento" type="color" defaultValue={item.accent ?? '#b3adff'} />
     </div>
     <p className="muted">El capital inicial es el saldo antes de los movimientos y resultados activos del historial.</p>
@@ -188,6 +211,9 @@ function CheckinFields({ item }) {
       <TextField label="Calidad del sueño (1–5)" name="quality" type="number" min="1" max="5" defaultValue={item.quality ?? ''} />
       <TextField label="Concentración (1–5)" name="focus" type="number" min="1" max="5" defaultValue={item.focus ?? ''} />
       <TextField label="Estrés (1–5)" name="stress" type="number" min="1" max="5" defaultValue={item.stress ?? ''} />
+      <TextField label="Cansancio (1–5)" name="fatigue" type="number" min="1" max="5" defaultValue={item.fatigue ?? ''} />
+      <TextField label="Impulsividad (1–5)" name="impulsivity" type="number" min="1" max="5" defaultValue={item.impulsivity ?? ''} />
+      <TextField label="Estado emocional" name="emotion" maxLength="100" defaultValue={item.emotion} />
       <TextField label="Motivación (1–5)" name="motivation" type="number" min="1" max="5" defaultValue={item.motivation ?? ''} />
       <TextField label="Tiempo disponible (min)" name="available" type="number" min="0" max="1440" defaultValue={item.available ?? ''} />
     </div>
@@ -242,7 +268,7 @@ const collectors = {
   settings(form) {
     const hours = valueOf(form, 'hours')
     return { opening: centsFrom(valueOf(form, 'opening'), { optional: true }),
-      reserve: amountOf(form, 'reserve'), moneyLimit: centsFrom(valueOf(form, 'moneyLimit'), { optional: true }), limit: hours ? Number(hours) * 60 : null,
+      reserve: amountOf(form, 'reserve'), pauseUntil: valueOf(form, 'pauseUntil') ? requireDay(valueOf(form, 'pauseUntil')) : null, moneyLimit: centsFrom(valueOf(form, 'moneyLimit'), { optional: true }), limit: hours ? Number(hours) * 60 : null,
       accent: valueOf(form, 'accent'), widgets: csvText(form, 'widgets') }
   },
   transaction(form) {
@@ -264,14 +290,17 @@ const collectors = {
     if (form.has('actual')) {
       return { ...item, completed: { ...item.completed, [valueOf(form, 'occurrence')]: optionalWhole(form, 'actual', 0, 10080) ?? 0 } }
     }
-    return { title: valueOf(form, 'title'), category: valueOf(form, 'category'), repeat: form.has('repeat'),
+    const category = valueOf(form, 'category')
+    return { title: valueOf(form, 'title'), category, customCategory: category === 'other' ? valueOf(form, 'customCategory') : '',
+      time: valueOf(form, 'activityTime'), habit: form.has('habit'), repeat: valueOf(form, 'repeat') || false,
       day: requireDay(valueOf(form, 'day')), planned: wholeNumber(valueOf(form, 'planned'), 1, 1440), completed: item.completed ?? {} }
   },
   checkin(form) {
     return { day: requireDay(valueOf(form, 'day')), note: valueOf(form, 'note'),
       sleep: valueOf(form, 'sleep') ? Number(valueOf(form, 'sleep')) : null,
       quality: optionalWhole(form, 'quality', 1, 5), focus: optionalWhole(form, 'focus', 1, 5),
-      stress: optionalWhole(form, 'stress', 1, 5), motivation: optionalWhole(form, 'motivation', 1, 5),
+      fatigue: optionalWhole(form, 'fatigue', 1, 5), impulsivity: optionalWhole(form, 'impulsivity', 1, 5),
+      emotion: valueOf(form, 'emotion'), stress: optionalWhole(form, 'stress', 1, 5), motivation: optionalWhole(form, 'motivation', 1, 5),
       available: optionalWhole(form, 'available', 0, 1440),
       flags: Object.fromEntries(Object.keys(checkinSignals).map((key) => [key, form.has(key)])) }
   },
@@ -308,6 +337,11 @@ export function Editor({ kind, context, today, records, close, save }) {
     try {
       const form = new FormData(event.currentTarget)
       const payload = collectors[kind](form, kind === 'hand' && detail ? { ...item, detail } : item)
+      if (kind === 'hand') {
+        if (!existing) payload.day = today
+        if (payload.reviewed && !item.reviewed) payload.reviewedDay = today
+        if (!payload.reviewed) payload.reviewedDay = null
+      }
       if (kind === 'hand' && detail) {
         validateDraft(detail)
         payload.detail = detail
@@ -325,7 +359,7 @@ export function Editor({ kind, context, today, records, close, save }) {
   return <Dialog title={context.activityDay ? 'Registrar tiempo realizado' : labels[kind]} close={() => { if (!locked.current) close() }}>
     <form onSubmit={submit} className="editor">
       {['tournament', 'template'].includes(kind) && <TournamentFields {...fieldProps} sessionRows={sessionRows} templateRows={templateRows} templateOnly={kind === 'template'} finishing={context.finishing} previous={!existing && kind === 'tournament' ? tournamentRows[0]?.payload : null} />}
-      {kind === 'session' && <SessionFields {...fieldProps} />}
+      {kind === 'session' && <SessionFields {...fieldProps} reviewing={context.reviewing} />}
       {kind === 'settings' && <PreferenceFields item={item} />}
       {kind === 'transaction' && <>
         <div className="form-grid">
@@ -348,7 +382,7 @@ export function Editor({ kind, context, today, records, close, save }) {
         <p>{item.title} · {context.activityDay}</p>
         <input type="hidden" name="title" value={item.title} />
         <input type="hidden" name="occurrence" value={context.activityDay} />
-        <TextField label="Minutos realizados" name="actual" type="number" required min="0" max="10080" defaultValue={item.completed?.[context.activityDay] ?? ''} />
+        <TextField label="Minutos realizados" name="actual" type="number" required min="0" max="10080" defaultValue={item.completed?.[context.activityDay] ?? (item.habit ? item.planned : '')} />
       </> : <>
         <TextField label="Nombre" name="title" maxLength="120" required defaultValue={item.title} />
         <div className="form-grid">
@@ -356,7 +390,14 @@ export function Editor({ kind, context, today, records, close, save }) {
           <TextField label="Fecha" name="day" type="date" defaultValue={item.day ?? context.day ?? today} required />
           <TextField label="Minutos planificados" name="planned" type="number" required min="1" max="1440" defaultValue={item.planned} />
         </div>
-        <label className="check"><input type="checkbox" name="repeat" defaultChecked={item.repeat} />Repetir cada semana</label>
+        <div className="form-grid">
+          <TextField label="Hora de inicio (opcional)" name="activityTime" type="time" defaultValue={item.time ?? ''} />
+          <TextField label="Categoría propia (elige Otra actividad)" name="customCategory" maxLength="45" defaultValue={item.customCategory ?? ''} />
+          <Field label="Repetición"><select name="repeat" defaultValue={item.repeat === true ? 'weekly' : item.repeat || ''}>
+            <option value="">Una vez</option><option value="daily">Diaria</option><option value="weekly">Semanal</option>
+          </select></Field>
+        </div>
+        <label className="check"><input type="checkbox" name="habit" defaultChecked={item.habit ?? Boolean(context.habit)} />Seguir como hábito</label>
       </>)}
       {kind === 'hand' && <>
         <HandFields item={item} sessionRows={sessionRows} tournamentRows={tournamentRows} />

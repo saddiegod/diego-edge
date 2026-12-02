@@ -205,3 +205,14 @@ test('reconstrucción NLHE valida turnos, all-ins y dos botes con manos conocida
   const open = reconstruct({ ...hand, actions: [{ type: 'raise', seat: 0, to: 300 }] })
   assert.equal(open.pots.at(-1).returned, 0)
 })
+
+test('agenda diaria conserva la repetición semanal histórica y cuenta hábitos', async () => {
+  const { isScheduled, periodActivityTotals, readiness } = await import('../src/domain/planning.js')
+  const item = { day: '2026-12-01', category: 'study', planned: 20, repeat: 'daily', habit: true, completed: { '2026-12-02': 25 } }
+  assert.equal(isScheduled(item, '2026-12-02'), true)
+  assert.equal(isScheduled({ ...item, repeat: true }, '2026-12-02'), false)
+  assert.equal(isScheduled({ ...item, repeat: true }, '2026-12-08'), true)
+  assert.deepEqual(periodActivityTotals('2026-12-01', '2026-12-04', [{ kind: 'activity', payload: item }]),
+    { study: 25, planned: 60, logged: 25, habitDone: 1, habitPlanned: 3 })
+  assert.match(readiness({}, { fatigue: 5 }), /descansar/)
+})

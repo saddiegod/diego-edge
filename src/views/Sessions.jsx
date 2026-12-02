@@ -10,7 +10,7 @@ function clockLabel(value) {
     .map((part) => String(part).padStart(2, '0')).join(':')
 }
 
-function Timer({ timer, open }) {
+function Timer({ timer, open, paused }) {
   const { state, error, ready, update } = timer
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
@@ -48,9 +48,10 @@ function Timer({ timer, open }) {
     <div className="timer-display" aria-label="Tiempo activo">{clockLabel(elapsed)}</div>
     <div className="button-row">
       {!state?.endedAt && (state?.runningSince ? <button onClick={pause}>Pausar</button> :
-        <button className="primary" disabled={!ready} onClick={start}>{state ? 'Reanudar' : 'Iniciar'}</button>)}
+        <button className="primary" disabled={!ready || paused} onClick={start}>{state ? 'Reanudar' : 'Iniciar'}</button>)}
       {state && <button onClick={finish}>{state.endedAt ? 'Abrir sesión pendiente' : 'Finalizar y registrar'}</button>}
     </div>
+    {paused && <p className="attention">Pausa voluntaria activa. Puedes registrar sesiones anteriores.</p>}
     <p className="subtle-line">El cronómetro conserva su estado en este dispositivo.</p>
     {error && <p className="error" role="alert">{error}</p>}
   </Card>
@@ -165,7 +166,7 @@ function TournamentList({ tournaments, templates, today, selectedSession, open }
   </Card>
 }
 
-export function Sessions({ records, legacy, timer, today, open }) {
+export function Sessions({ records, legacy, timer, today, open, settings }) {
   const [selectedSession, setSelectedSession] = useState(null)
   const sessions = records.filter(({ kind }) => kind === 'session').sort((a, b) => b.payload.startedAt - a.payload.startedAt)
   const tournaments = records.filter(({ kind }) => kind === 'tournament').sort((a, b) => b.payload.day.localeCompare(a.payload.day))
@@ -174,10 +175,10 @@ export function Sessions({ records, legacy, timer, today, open }) {
   return <>
     <PageHeading title="Sesiones" subtitle="Tiempo de juego, torneos y decisiones." />
     <div className="dashboard-grid">
-      <Timer timer={timer} open={open} />
+      <Timer timer={timer} open={open} paused={settings.pauseUntil >= today} />
       <Card title="Beneficio por hora" icon="chart">
         <strong className="metric">{hourly.perHour == null ? '—' : usd(hourly.perHour, 'exceptZero') + ' USD/h'}</strong>
-        <p className="muted">Muestra de {minutesLabel(hourly.hours * 60)} en sesiones cerradas. Incluye cash registrado y torneos vinculados con resultado confirmado.</p>
+        <p className="muted">Muestra de {minutesLabel(hourly.hours * 60)} en sesiones cerradas con registro económico. Incluye cash registrado y torneos vinculados con resultado confirmado.</p>
       </Card>
       <Card title="Sesiones registradas" icon="sessions" action={<button className="text-button" onClick={() => open('session')}>Nueva sesión</button>}>
         {sessions.length ? <ul className="plain-list">{sessions.map((record) => {
@@ -192,7 +193,8 @@ export function Sessions({ records, legacy, timer, today, open }) {
                 {item.endedAt ? usd(item.cashResult, 'exceptZero') : 'Resultado pendiente de cierre'}
               </strong>}
             </button>
-            {<details className="disclosure"><summary>Registros de esta sesión</summary>
+            {item.endedAt && <button className="text-button" onClick={() => open('session', { existing: record, reviewing: true })}>{item.review ? 'Ver evaluación' : 'Evaluar sesión'}</button>}
+            <details className="disclosure"><summary>Registros de esta sesión</summary>
               <button className="text-button" onClick={() => open('tournament', { prefill: { sessionId: record.id, day: item.day } })}>Añadir torneo a esta sesión</button>
               {attachedTournaments.map((tournament) => <button className="record-button" key={tournament.id}
                 onClick={() => open('tournament', { existing: tournament, finishing: !tournament.payload.completed })}>
@@ -202,7 +204,7 @@ export function Sessions({ records, legacy, timer, today, open }) {
               {attachedHands.map((hand) => <button className="text-button" key={hand.id} onClick={() => open('hand', { existing: hand })}>
                 {hand.payload.cards?.filter(Boolean).join(' ') || 'Mano'} · {hand.payload.street}
               </button>)}
-            </details>}
+            </details>
           </li>
         })}</ul> : <Empty>Inicia el cronómetro o registra una sesión pasada.</Empty>}
       </Card>

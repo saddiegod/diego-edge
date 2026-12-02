@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { cloneElement, useEffect, useId, useRef } from 'react'
 
 const shapes = {
   home: <><path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 21v-7h6v7"/></>,
@@ -46,7 +46,9 @@ export function Empty({ children }) {
 }
 
 export function Field({ label, children }) {
-  return <label className="field"><span>{label}</span>{children}</label>
+  const generated = useId()
+  const id = children.props.id ?? generated
+  return <div className="field"><label htmlFor={id}>{label}</label>{cloneElement(children, { id })}</div>
 }
 
 export function TextField({ label, ...props }) {

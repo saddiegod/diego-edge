@@ -242,9 +242,9 @@ function Workspace({ user, onError }) {
         </details>}
         {page === 'home' && <Dashboard {...{ today, model, settings, rate, records, totals, navigate, open }} />}
         {page === 'bankroll' && <Bankroll {...{ model, settings, records, open }} />}
-        {page === 'sessions' && <Sessions records={records} legacy={snapshot?.sessions} timer={timer} today={today} open={open} />}
+        {page === 'sessions' && <Sessions records={records} legacy={snapshot?.sessions} timer={timer} today={today} open={open} settings={settings} />}
         {page === 'lab' && <Lab scope={user.id} records={records} legacy={snapshot?.sessions} open={open} />}
-        {page === 'mental' && <Mental records={records} habits={snapshot?.habits} {...{ today, settings, open }} />}
+        {page === 'mental' && <Mental records={records} habits={snapshot?.habits} {...{ today, settings, model, open }} />}
         {page === 'settings' && <Settings {...workspace} {...{ user, open, today, logout }} />}
       </main>
     </div>
