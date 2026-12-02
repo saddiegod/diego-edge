@@ -55,5 +55,18 @@ await assert.rejects(save(1, 0, m1), /permission denied/)
 await database.exec('reset role')
 assert.equal((await database.query('select type from sessions')).rows[0].type, 'sports')
 assert.equal((await database.query('select note from daily_habits')).rows[0].note, 'fixture')
+
+await database.exec(`
+  grant all on public.sessions, public.daily_habits to anon, authenticated;
+  alter table public.sessions enable row level security;
+  create policy test_permissive on public.sessions to authenticated using (true);
+`)
+await database.exec(await readFile(new URL('../../supabase/protect_legacy_after_cutover.sql', import.meta.url), 'utf8'))
+await user(b)
+assert.equal((await database.query('select * from public.sessions')).rows.length, 0)
+await user(a)
+assert.equal((await database.query('select * from public.sessions')).rows.length, 1)
+await assert.rejects(database.exec('delete from public.daily_habits'), /permission denied/)
+
 await database.close()
 console.log('PostgreSQL local: migración, RLS entre dos usuarios, acceso anónimo, reintento, conflicto, auditoría y tablas heredadas pasan.')

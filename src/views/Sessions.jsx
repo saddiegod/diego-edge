@@ -201,4 +201,3 @@ export function Sessions({ records, legacy, timer, today, open }) {
     </div>
   </>
 }
-

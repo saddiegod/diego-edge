@@ -32,4 +32,3 @@ export function useTimer(owner) {
   }
   return { state, error, ready, update }
 }
-

@@ -172,4 +172,3 @@ export function Bankroll({ model, settings, records, open }) {
     </div>
   </>
 }
-
