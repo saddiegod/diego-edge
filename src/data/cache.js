@@ -1,0 +1,38 @@
+const cacheName = 'diego-private-v1'
+
+function openCache() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(cacheName, 1)
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore('snapshots')
+      const writes = request.result.createObjectStore('writes', { keyPath: 'p_mutation' })
+      writes.createIndex('owner', 'owner')
+      request.result.createObjectStore('drafts')
+    }
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+
+async function transact(table, mode, run) {
+  const database = await openCache()
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = database.transaction(table, mode)
+      const request = run(transaction.objectStore(table))
+      transaction.oncomplete = () => resolve(request.result)
+      transaction.onabort = () => reject(transaction.error ?? new Error('No se pudo guardar en este dispositivo.'))
+    })
+  } finally {
+    database.close()
+  }
+}
+
+export const readSnapshot = (owner) => transact('snapshots', 'readonly', (table) => table.get(owner))
+export const writeSnapshot = (owner, snapshot) => transact('snapshots', 'readwrite', (table) => table.put(snapshot, owner))
+export const deleteSnapshot = (owner) => transact('snapshots', 'readwrite', (table) => table.delete(owner))
+export const readWrites = (owner) => transact('writes', 'readonly', (table) => table.index('owner').getAll(owner))
+export const queueWrite = (write) => transact('writes', 'readwrite', (table) => table.add(write))
+export const removeWrite = (mutation) => transact('writes', 'readwrite', (table) => table.delete(mutation))
+export const readTimer = (owner) => transact('drafts', 'readonly', (table) => table.get(owner))
+export const writeTimer = (owner, value) => transact('drafts', 'readwrite', (table) => value ? table.put(value, owner) : table.delete(owner))

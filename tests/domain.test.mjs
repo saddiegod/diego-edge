@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { dayAt, instantAt, mergedTime, validDay, weekOf } from '../src/domain/dates.js'
+import { centsFrom, exposure, ledger, profitBetween, tournamentStats, tournamentTotals } from '../src/domain/finance.js'
+import { isScheduled, readiness, weekTotals } from '../src/domain/planning.js'
+import { callMath } from '../src/domain/poker.js'
+import { legacyCsv } from '../src/data/export.js'
+
+const day = '2026-12-02'
+const record = (kind, payload) => ({ kind, payload: { day, ...payload } })
+const tournament = { day, completed: true, buyIn: 250, reentries: 1, addOns: 25, prize: 700, bounty: 75, otherPrizes: 0, place: 2 }
+
+test('centavos exactos y validación de precisión', () => {
+  assert.equal(centsFrom('2.50'), 250)
+  assert.equal(centsFrom('-0.10', { signed: true }), -10)
+  assert.equal(centsFrom('', { optional: true }), null)
+  assert.throws(() => centsFrom('1.234'))
+  assert.throws(() => centsFrom('-1'))
+})
+
+test('coste, premios y entradas de un torneo sin contar la comisión dos veces', () => {
+  const row = { ...tournament, rake: 30 }
+  assert.deepEqual(tournamentTotals(row), { entries: 2, cost: 525, awards: 775, net: 250 })
+  assert.deepEqual(tournamentTotals({ ...row, completed: false }), { entries: 2, cost: 525, awards: null, net: null })
+})
+
+test('ROI, ABI y entradas usan torneos cerrados, con resultados ganadores y perdedores', () => {
+  const result = tournamentStats([
+    tournament, { ...tournament, buyIn: 100, reentries: 0, addOns: 0, prize: 0, bounty: 0, otherPrizes: 0, place: null },
+    { ...tournament, completed: false },
+  ])
+  assert.equal(result.abi, 200)
+  assert.equal(result.roi, 150 / 625)
+  assert.equal(result.paidShare, 0.5)
+  assert.equal(result.entries, 3)
+  assert.equal(result.pending, 1)
+  assert.equal(tournamentStats([]).roi, null)
+})
+
+test('saldo, rendimiento y exposición pendiente contablemente separados', () => {
+  const records = [
+    record('transaction', { type: 'deposit', amount: 5000 }),
+    record('transaction', { type: 'withdrawal', amount: 2500 }),
+    record('transaction', { type: 'rakeback', amount: 25 }),
+    record('tournament', tournament),
+    record('tournament', { ...tournament, completed: false, buyIn: 100, addOns: 0, reentries: 0 }),
+    record('session', { cashResult: -50, endedAt: 1 }),
+    record('session', { cashResult: 3000, endedAt: null }),
+  ]
+  const historic = [
+    { type: 'sports', amount: 500, date: day },
+    { type: 'leak', amount: 800, date: day },
+    { type: 'cash', amount: 1000, archived: true, date: day },
+    { type: 'cash', amount: '1.00', date: '2026-11-25' },
+  ]
+  const data = ledger({ opening: 1000 }, records, historic)
+  assert.equal(data.balance, 3725)
+  assert.equal(data.profit, 325)
+  assert.equal(profitBetween(data.events, '2026-11-30', '2026-12-07'), 225)
+  assert.equal(ledger({ opening: null }, records, historic).balance, null)
+})
+
+test('exposición mezcla precios y permite un saldo hipotético bajo la reserva', () => {
+  assert.deepEqual(exposure(1000, 800, [{ price: 25, count: 2 }, { price: 150, count: 2 }]), {
+    cost: 350, entries: 4, remaining: 650, aboveReserve: -150, fraction: 0.35, average: 87.5,
+  })
+  assert.equal(exposure(0, 0, []).fraction, null)
+})
+
+test('fechas independientes del dispositivo y semana desde el lunes', () => {
+  assert.equal(dayAt(Date.parse('2026-12-02T05:59:00Z')), '2026-12-01')
+  assert.equal(instantAt('2026-12-02T00:00'), Date.parse('2026-12-02T06:00:00Z'))
+  assert.deepEqual(weekOf('2026-12-06'), ['2026-11-30', '2026-12-07'])
+  assert.equal(validDay('2026-02-30'), false)
+  assert.ok(Number.isNaN(instantAt('2026-02-30T12:00')))
+})
+
+test('horas reales excluyen solapamientos y recortan al periodo', () => {
+  assert.equal(mergedTime([[0, 120], [30, 80], [90, 160], [300, 320]], 20, 305), 145)
+  const time = (hour) => instantAt(day + 'T' + hour)
+  const sessions = [
+    record('session', { endedAt: time('12:30'), intervals: [[time('11:00'), time('12:00')], [time('12:15'), time('12:30')]] }),
+    record('session', { endedAt: time('12:00'), intervals: [[time('11:30'), time('12:00')]] }),
+  ]
+  const activities = [record('activity', { planned: 40, category: 'study', repeat: true, completed: { [day]: 25 } })]
+  const result = weekTotals(day, activities, sessions)
+  assert.deepEqual(result.poker, { planned: 0, actual: 75 })
+  assert.deepEqual(result.study, { planned: 40, actual: 25 })
+  assert.equal(isScheduled(activities[0].payload, '2026-12-09'), true)
+  assert.equal(isScheduled(activities[0].payload, '2026-11-25'), false)
+})
+
+test('readiness utiliza señales declaradas y cálculos de call usan equity como supuesto', () => {
+  assert.match(readiness({ chasing: true }), /Pospón/)
+  assert.match(readiness({}), /No marcaste/)
+  assert.deepEqual(callMath(120, 40, 0.3), { requiredEquity: 0.25, ev: 8 })
+  assert.equal(callMath(120, 40, 1.1), null)
+  assert.equal(callMath(120, 0), null)
+})
+
+test('CSV conserva archivados, notas y escape para hojas de cálculo', () => {
+  const csv = legacyCsv([{ id: 1, type: 'sports', archived: true, note: '=1+2' },
+    { id: 2, note: 'Dijo "hola", ayer\nSegunda línea' }])
+  assert.match(csv, /"'=1\+2"/)
+  assert.match(csv, /"true"/)
+  assert.match(csv, /"Dijo ""hola"", ayer\nSegunda línea"/)
+})
+
+test('calendario agrupa resultados por día y mide drawdown diario', async () => {
+  const { placementShare, summarizeTournamentResults } = await import('../src/domain/finance.js')
+  const stats = summarizeTournamentResults([
+    tournament,
+    { ...tournament, day: '2026-12-03', prize: 0, bounty: 25, addOns: 0 },
+    { ...tournament, day: '2026-12-04', prize: 500, bounty: 200, addOns: 0 },
+  ])
+  assert.equal(stats.best, 250)
+  assert.equal(stats.worst, -475)
+  assert.equal(stats.drawdown, 475)
+  assert.equal(stats.itm, 2 / 3)
+  assert.equal(stats.days.get('2026-12-04').cumulative, -25)
+  assert.equal(placementShare(1, 100), 1)
+  assert.equal(placementShare(100, 100), 0)
+  assert.equal(placementShare(null, 100), null)
+})
