@@ -1,4 +1,4 @@
-import { dayAt, validDay } from './dates.js'
+import { addDays, dayAt, mergedTime, validDay } from './dates.js'
 
 export const TRANSACTIONS = {
   deposit: 'Depósito', withdrawal: 'Retiro', bonus: 'Bonificación', rakeback: 'Rakeback',
@@ -151,4 +151,41 @@ export function summarizeTournamentResults(tournaments) {
 export function placementShare(place, fieldSize) {
   if (place == null || !Number.isInteger(fieldSize) || fieldSize < 2 || place > fieldSize) return null
   return (fieldSize - place) / (fieldSize - 1)
+}
+
+export function financeWindow(today, period, events) {
+  const end = addDays(today, 1)
+  const first = events.reduce((earliest, item) => item.day && item.day < earliest ? item.day : earliest, today)
+  const start = period === 'all' ? first : period === 'year' ? today.slice(0, 4) + '-01' : addDays(today, 1 - Number(period))
+  return { start, end, all: period === 'all' }
+}
+
+export function balanceHistory(events, opening, { start, end }) {
+  if (opening == null || events.some(({ day }) => !day)) return null
+  const earned = new Map()
+  let balance = opening
+  for (const event of events) {
+    if (event.day < start) balance += event.balance
+    else if (event.day < end) earned.set(event.day, (earned.get(event.day) ?? 0) + event.balance)
+  }
+  if (!earned.size) return []
+  const points = [[start, balance]]
+  for (const [day, change] of [...earned].sort(([a], [b]) => a.localeCompare(b))) {
+    points.push([day, balance])
+    balance += change
+    points.push([day, balance])
+  }
+  points.push([end, balance])
+  return points
+}
+
+export function coveredProfit(sessions, tournaments) {
+  const closed = sessions.filter(({ payload: p }) => p.endedAt && mergedTime(p.intervals ?? []) > 0)
+  const ids = new Set(closed.map(({ id }) => id))
+  const linked = tournaments.filter(({ payload }) => ids.has(payload.sessionId))
+  const hours = mergedTime(closed.flatMap(({ payload }) => payload.intervals)) / 3600000
+  const cash = closed.reduce((total, { payload }) => total + (payload.cashResult ?? 0), 0)
+  const known = closed.some(({ payload }) => payload.cashResult != null) || linked.some(({ payload }) => payload.completed)
+  return { perHour: hours && known && linked.every(({ payload }) => payload.completed)
+    ? (cash + tournamentStats(linked.map(({ payload }) => payload)).profit) / hours : null, hours }
 }

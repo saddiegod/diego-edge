@@ -168,3 +168,42 @@ dialog::backdrop { background: #090a0ed9; }
 @media (max-width: 740px) {
   .result-calendar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Diego 0.2 */
+:root { --bg: #0d0e11; --surface: #17191e; --raised: #20222a; --line: #2b2e37; }
+.content { padding-top: clamp(25px, 4.5vw, 60px); }
+.page-heading { margin-bottom: clamp(20px, 3.5vw, 35px); }
+.page-heading h1 { font-weight: 720; letter-spacing: -.067em; }
+.dashboard-grid { gap: clamp(12px, 2vw, 21px); }
+.card { border-radius: 20px; box-shadow: 0 8px 24px #0002; }
+.balance-card { background: #16181f; }
+.balance { font-weight: 690; }
+.balance-card .curve { padding: .75rem .25rem 0; background: repeating-linear-gradient(to bottom, transparent 0 29px, #ffffff0b 30px 31px); }
+.period-switch { display: inline-flex; max-width: 100%; flex-wrap: wrap; gap: 3px; padding: 3px; margin: 1rem 0 .25rem; border-radius: 14px; background: #0f1015; border: 1px solid var(--line); }
+.period-switch button { font-size: .82rem; min-height: 38px; padding: .3rem .65rem; border-color: transparent; background: transparent; color: var(--muted); }
+.period-switch button[aria-pressed="true"] { background: var(--raised); color: var(--text); border-color: var(--line); }
+.metric { font-size: clamp(1.5rem, 4vw, 2.3rem); letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.distribution { display: grid; gap: .5rem; margin: .8rem 0; }
+.distribution > div { display: grid; align-items: center; grid-template-columns: minmax(65px, 1fr) 4fr auto; gap: .5rem; }
+.distribution meter { width: 100%; }
+.quick-grid button { background: var(--raised); border-radius: 13px; }
+@media (prefers-reduced-motion: no-preference) {
+  .card { animation: enter-card .22s ease-out; }
+  button { transition: background-color .15s ease, border-color .15s ease; }
+  @keyframes enter-card { from { opacity: .84; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+}
+@media (max-width: 740px) {
+  .rail nav button[aria-current] { background: #22242d; }
+  .balance-card .balance { font-size: clamp(2.55rem, 12vw, 4.05rem); }
+}
+
+.replay-workspace { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.hand-builder { display: grid; gap: .65rem; min-width: 0; }
+.poker-seats { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 8px; margin-top: .75rem; }
+.poker-seat { display: grid; align-content: start; gap: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+.poker-seat[data-active="true"] { border-color: var(--accent); }
+.board-strip { display: flex; flex-wrap: wrap; gap: 7px; }
+.board-strip > label { min-width: 75px; }
+@media (max-width: 850px) {
+  .replay-workspace { grid-template-columns: minmax(0, 1fr); }
+}

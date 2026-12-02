@@ -1,3 +1,5 @@
+import { HandBuilder } from './HandBuilder.jsx'
+import { validateDraft } from '../domain/handReplay.js'
 import { useRef, useState } from 'react'
 import { dateTimeAt, dayAt, instantAt, validDay } from '../domain/dates.js'
 import { centsFrom, dollarsInput, TRANSACTIONS, wholeNumber } from '../domain/finance.js'
@@ -13,7 +15,7 @@ const gameChoices = ["No Limit Hold’em", 'Pot Limit Omaha', 'Omaha de cinco ca
 const formatChoices = ['Classic', 'Bounty Hunters', 'Progressive Knockout', 'Mystery Bounty',
   'Mystery Battle Royale', 'Spin & Gold', 'Satellite', 'Freezeout']
 const speedChoices = ['Regular', 'Turbo', 'Hyper Turbo']
-const widgetLabels = { bankroll: 'Bankroll', time: 'Tiempo semanal', today: 'Hoy', readiness: 'Antes de jugar' }
+const widgetLabels = { bankroll: 'Bankroll', performance: 'Rendimiento de torneos', time: 'Tiempo semanal', today: 'Hoy', readiness: 'Antes de jugar' }
 const documentText = (value) => String(value ?? '').trim()
 const valueOf = (form, name) => documentText(form.get(name))
 const csvText = (form, name) => valueOf(form, name).split(',').map((item) => item.trim()).filter(Boolean)
@@ -77,11 +79,13 @@ function ListField({ label, name, choices, defaultValue, required }) {
     <datalist id={'field-' + name}>{choices.map((choice) => <option key={choice} value={choice} />)}</datalist></>
 }
 
-function TournamentFields({ item, today, sessionRows, templateRows, templateOnly }) {
+function TournamentFields({ item, today, sessionRows, templateRows, templateOnly, finishing, previous }) {
   const [selected, setSelected] = useState('')
   const selectedTemplate = templateRows.find(({ id }) => id === selected)?.payload
-  const defaults = selectedTemplate ? { ...item, ...selectedTemplate } : item
-  const [completed, setCompleted] = useState(Boolean(item.completed))
+  const defaults = selectedTemplate ? { ...item, ...selectedTemplate } : {
+    platform: previous?.platform, game: previous?.game, format: previous?.format, speed: previous?.speed, ...item,
+  }
+  const [completed, setCompleted] = useState(Boolean(item.completed || finishing))
   return <>
     {!templateOnly && !item.title && templateRows.length > 0 && <Field label="Plantilla">
       <select value={selected} onChange={(event) => setSelected(event.target.value)}>
@@ -112,6 +116,9 @@ function TournamentFields({ item, today, sessionRows, templateRows, templateOnly
       </div>
       <label className="check"><input name="completed" type="checkbox" checked={completed} onChange={(event) => setCompleted(event.target.checked)} />Resultado registrado</label>
       {completed && <div className="form-grid">
+        <Field label="Mesa final"><select name="finalTable" defaultValue={item.finalTable == null ? '' : String(item.finalTable)}>
+          <option value="">Sin confirmar</option><option value="true">Sí</option><option value="false">No</option>
+        </select></Field>
         <TextField label="Posición final" name="place" type="number" min="1" max="1000000" defaultValue={item.place ?? ''} />
         <MoneyField label="Premio ordinario (USD)" name="prize" defaultValue={dollarsInput(item.prize)} />
         <MoneyField label="Bounties (USD)" name="bounty" defaultValue={dollarsInput(item.bounty)} />
@@ -132,7 +139,7 @@ function collectTournament(form, templateOnly) {
   const completed = form.has('completed')
   const fieldSize = optionalWhole(form, 'fieldSize', 1, 1000000)
   return {
-    ...template, buyIn, rake, completed, fieldSize, day: requireDay(valueOf(form, 'day')),
+    ...template, buyIn, rake, completed, fieldSize, finalTable: completed && valueOf(form, 'finalTable') ? valueOf(form, 'finalTable') === 'true' : null, day: requireDay(valueOf(form, 'day')),
     reentries: optionalWhole(form, 'reentries', 0, 200) ?? 0, addOns: amountOf(form, 'addOns'),
     place: completed ? optionalWhole(form, 'place', 1, fieldSize ?? 1000000) : null,
     prize: completed ? amountOf(form, 'prize') : null, bounty: completed ? amountOf(form, 'bounty') : null,
@@ -157,6 +164,7 @@ function PreferenceFields({ item }) {
     <div className="form-grid">
       <MoneyField name="opening" label="Capital inicial (USD)" defaultValue={dollarsInput(item.opening)} />
       <MoneyField name="reserve" label="Reserva personal (USD)" defaultValue={dollarsInput(item.reserve)} />
+      <MoneyField name="moneyLimit" label="Límite personal por combinación (USD)" defaultValue={dollarsInput(item.moneyLimit)} />
       <TextField name="hours" label="Límite semanal de póker (horas)" type="number" min="0.25" max="168" step=".25" defaultValue={item.limit ? item.limit / 60 : ''} />
       <TextField name="accent" label="Color de acento" type="color" defaultValue={item.accent ?? '#b3adff'} />
     </div>
@@ -210,7 +218,7 @@ function HandFields({ item, sessionRows, tournamentRows }) {
       <TextField label="Stack efectivo (BB)" name="stack" type="number" min="0" max="10000" step=".01" defaultValue={item.stack ?? ''} />
       <Field label="Calle"><select name="street" defaultValue={item.street ?? 'Preflop'}>{['Preflop', 'Flop', 'Turn', 'River'].map((street) => <option key={street}>{street}</option>)}</select></Field>
       <TextField label="Decisión" name="decision" maxLength="200" defaultValue={item.decision} />
-      <TextField label="Resultado" name="result" maxLength="200" defaultValue={item.result} />
+      <details className="disclosure"><summary>Mostrar resultado</summary><TextField label="Resultado" name="result" maxLength="200" defaultValue={item.result} /></details>
       <TextField label="Etiquetas (separadas por coma)" name="tags" maxLength="250" defaultValue={item.tags?.join(', ')} />
       <Field label="Sesión"><select name="sessionId" defaultValue={item.sessionId ?? ''}>
         <option value="">Sin asociar</option>
@@ -222,6 +230,9 @@ function HandFields({ item, sessionRows, tournamentRows }) {
       </select></Field>
     </div>
     {item.videoName && <p className="muted">Grabación · {item.videoName} · {item.videoTime.toFixed(1)} s</p>}
+    <Field label="Evaluación"><select name="assessment" defaultValue={item.assessment ?? ''}>
+      <option value="">Sin clasificar</option><option value="error">Error confirmado</option><option value="discuss">Decisión discutible</option><option value="unknown">Información insuficiente</option>
+    </select></Field>
     <Field label="Motivo de revisión"><textarea name="note" maxLength="4000" defaultValue={item.note} /></Field>
     <label className="check"><input name="reviewed" type="checkbox" defaultChecked={item.reviewed} />Marcar como revisada</label>
   </>
@@ -231,7 +242,7 @@ const collectors = {
   settings(form) {
     const hours = valueOf(form, 'hours')
     return { opening: centsFrom(valueOf(form, 'opening'), { optional: true }),
-      reserve: amountOf(form, 'reserve'), limit: hours ? Number(hours) * 60 : null,
+      reserve: amountOf(form, 'reserve'), moneyLimit: centsFrom(valueOf(form, 'moneyLimit'), { optional: true }), limit: hours ? Number(hours) * 60 : null,
       accent: valueOf(form, 'accent'), widgets: csvText(form, 'widgets') }
   },
   transaction(form) {
@@ -267,18 +278,19 @@ const collectors = {
   hand(form, item) {
     const chosen = [valueOf(form, 'card0'), valueOf(form, 'card1')]
     if (chosen[0] && chosen[0] === chosen[1]) throw new Error('Una carta solo puede aparecer una vez.')
-    if (!chosen.some(Boolean) && !valueOf(form, 'decision') && !valueOf(form, 'note')) throw new Error('Añade una carta, una decisión o un motivo de revisión.')
+    if (!item.detail && !chosen.some(Boolean) && !valueOf(form, 'decision') && !valueOf(form, 'note')) throw new Error('Añade una carta, una decisión o un motivo de revisión.')
     return { ...item, cards: chosen, position: valueOf(form, 'position'), street: valueOf(form, 'street'),
       stack: valueOf(form, 'stack') ? Number(valueOf(form, 'stack')) : null,
       decision: valueOf(form, 'decision'), result: valueOf(form, 'result'), tags: csvText(form, 'tags'),
       sessionId: valueOf(form, 'sessionId') || null, tournamentId: valueOf(form, 'tournamentId') || null,
-      note: valueOf(form, 'note'), reviewed: form.has('reviewed') }
+      note: valueOf(form, 'note'), assessment: valueOf(form, 'assessment'), reviewed: form.has('reviewed') }
   },
 }
 
 export function Editor({ kind, context, today, records, close, save }) {
   const [error, setError] = useState('')
   const [working, setWorking] = useState(false)
+  const [detail, setDetail] = useState(context.existing?.payload.detail ?? context.prefill?.detail)
   const locked = useRef(false)
   const existing = context.existing
   const item = existing?.payload ?? context.prefill ?? {}
@@ -295,7 +307,12 @@ export function Editor({ kind, context, today, records, close, save }) {
     setError('')
     try {
       const form = new FormData(event.currentTarget)
-      const payload = collectors[kind](form, item)
+      const payload = collectors[kind](form, kind === 'hand' && detail ? { ...item, detail } : item)
+      if (kind === 'hand' && detail) {
+        validateDraft(detail)
+        payload.detail = detail
+        payload.cards = detail.players[detail.hero].cards
+      }
       await save(kind, payload, existing)
       close()
     } catch (failure) {
@@ -307,7 +324,7 @@ export function Editor({ kind, context, today, records, close, save }) {
 
   return <Dialog title={context.activityDay ? 'Registrar tiempo realizado' : labels[kind]} close={() => { if (!locked.current) close() }}>
     <form onSubmit={submit} className="editor">
-      {['tournament', 'template'].includes(kind) && <TournamentFields {...fieldProps} sessionRows={sessionRows} templateRows={templateRows} templateOnly={kind === 'template'} />}
+      {['tournament', 'template'].includes(kind) && <TournamentFields {...fieldProps} sessionRows={sessionRows} templateRows={templateRows} templateOnly={kind === 'template'} finishing={context.finishing} previous={!existing && kind === 'tournament' ? tournamentRows[0]?.payload : null} />}
       {kind === 'session' && <SessionFields {...fieldProps} />}
       {kind === 'settings' && <PreferenceFields item={item} />}
       {kind === 'transaction' && <>
@@ -341,7 +358,12 @@ export function Editor({ kind, context, today, records, close, save }) {
         </div>
         <label className="check"><input type="checkbox" name="repeat" defaultChecked={item.repeat} />Repetir cada semana</label>
       </>)}
-      {kind === 'hand' && <HandFields item={item} sessionRows={sessionRows} tournamentRows={tournamentRows} />}
+      {kind === 'hand' && <>
+        <HandFields item={item} sessionRows={sessionRows} tournamentRows={tournamentRows} />
+        <details className="disclosure"><summary>Reconstrucción de Hold’em</summary>
+          <HandBuilder value={detail} update={setDetail} />
+        </details>
+      </>}
       {error && <p className="error" role="alert">{error}</p>}
       <footer className="dialog-actions"><button type="button" onClick={close} disabled={working}>Cancelar</button>
         <button className="primary" type="submit" disabled={working}>{working ? 'Guardando…' : 'Guardar'}</button></footer>

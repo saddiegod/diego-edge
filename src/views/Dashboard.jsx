@@ -1,32 +1,21 @@
 import { useState } from 'react'
-import { addDays, dayLabel, minutesLabel, weekOf } from '../domain/dates.js'
-import { exposure, financialClass, profitBetween, usd, wholeNumber, centsFrom } from '../domain/finance.js'
+import { addDays, dayLabel, minutesLabel } from '../domain/dates.js'
+import { balanceHistory, exposure, financeWindow, financialClass, profitBetween, summarizeTournamentResults, tournamentStats, usd, wholeNumber, centsFrom } from '../domain/finance.js'
 import { CATEGORIES, isScheduled } from '../domain/planning.js'
 import { Card, Empty, Field, Icon, MoneyField, PageHeading, TextField } from './ui.jsx'
 
-function Curve({ events, opening }) {
-  const daily = new Map()
-  for (const event of events) {
-    if (event.day) daily.set(event.day, (daily.get(event.day) ?? 0) + event.balance)
-  }
-  if (!daily.size || opening == null || events.some((event) => !event.day)) return null
-  const ordered = [...daily].sort(([a], [b]) => a.localeCompare(b))
-  const first = Date.parse(ordered[0][0])
-  const last = Date.parse(addDays(ordered.at(-1)[0], 1))
-  const points = [[0, opening]]
-  let minimum = opening
-  let maximum = opening
-  for (const [day, delta] of ordered) {
-    const x = (Date.parse(day) - first) * 600 / (last - first)
-    const previous = points.at(-1)[1]
-    const balance = previous + delta
-    minimum = Math.min(minimum, balance)
-    maximum = Math.max(maximum, balance)
-    points.push([x, previous], [x, balance])
-  }
-  points.push([600, points.at(-1)[1]])
+const PERIODS = { 7: '7 días', 30: '30 días', 90: '90 días', year: 'Año', all: 'Todo' }
+const pct = (value) => value == null ? '—' : (value * 100).toFixed(1) + '%'
+
+function Curve({ points, window }) {
+  if (!points?.length) return <Empty>{points === null ? 'El saldo histórico requiere capital inicial y fechas completas.' : 'Sin movimientos en este periodo.'}</Empty>
+  const values = points.map(([, amount]) => amount)
+  const minimum = values.reduce((a, b) => Math.min(a, b))
+  const maximum = values.reduce((a, b) => Math.max(a, b))
+  const start = Date.parse(window.start)
+  const length = Date.parse(window.end) - start
   const span = maximum - minimum || 1
-  const line = points.map(([x, value]) => x + ',' + (74 - (value - minimum) * 62 / span)).join(' ')
+  const line = points.map(([day, amount]) => (Date.parse(day) - start) * 600 / length + ',' + (74 - (amount - minimum) * 62 / span)).join(' ')
   return <figure className="curve">
     <svg viewBox="0 0 600 82" preserveAspectRatio="none" role="img" aria-label="Saldo acumulado por día registrado">
       <defs><linearGradient id="curve-fill" x2="0%" y2="100%" gradientUnits="objectBoundingBox">
@@ -35,17 +24,18 @@ function Curve({ events, opening }) {
       <polygon points={'0,82 ' + line + ' 600,82'} fill="url(#curve-fill)" />
       <polyline points={line} fill="none" stroke="var(--accent)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
     </svg>
-    <figcaption><span>{ordered[0][0]}</span><span>{ordered.at(-1)[0]}</span></figcaption>
+    <figcaption><span>{dayLabel(window.start)}</span><span>{dayLabel(addDays(window.end, -1))}</span></figcaption>
   </figure>
 }
 
 export function Dashboard({ today, model, settings, rate, records, totals, navigate, open }) {
-  const [weekStart, nextWeek] = weekOf(today)
-  const monthStart = today.slice(0, 7) + '-01'
-  const nextMonth = new Date(monthStart + 'T00:00:00Z')
-  nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1)
-  const week = profitBetween(model.events, weekStart, nextWeek)
-  const month = profitBetween(model.events, monthStart, nextMonth.toISOString().slice(0, 10))
+  const [period, setPeriod] = useState('30')
+  const window = financeWindow(today, period, model.events)
+  const profit = window.all ? model.profit : profitBetween(model.events, window.start, window.end)
+  const tournaments = records.filter(({ kind, payload }) => kind === 'tournament' && payload.day < window.end && (window.all || payload.day >= window.start))
+    .map(({ payload }) => payload)
+  const stats = tournamentStats(tournaments)
+  const { itm } = summarizeTournamentResults(tournaments)
   const activities = records.filter(({ kind }) => kind === 'activity')
   const todayItems = activities.filter(({ payload }) => isScheduled(payload, today))
   const latestCheckin = records.find(({ kind, payload }) => kind === 'checkin' && payload.day === today)
@@ -55,7 +45,7 @@ export function Dashboard({ today, model, settings, rate, records, totals, navig
   const rateLabel = model.balance != null && rate
     ? new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(model.balance * rate.mxn / 100)
     : null
-  const widgets = settings.widgets ?? ['bankroll', 'time', 'today', 'readiness']
+  const widgets = settings.widgets ?? ['bankroll', 'performance', 'time', 'today', 'readiness']
   const pendingTournaments = records.filter(({ kind, payload }) => kind === 'tournament' && !payload.completed).length
   const pendingHands = records.filter(({ kind, payload }) => kind === 'hand' && !payload.reviewed).length
   const cards = {
@@ -64,11 +54,24 @@ export function Dashboard({ today, model, settings, rate, records, totals, navig
       <div className="balance">{model.balance == null ? '—' : usd(model.balance)} <small>USD</small></div>
       <p className="muted">{rateLabel ? '≈ ' + rateLabel + ' MXN · ' + rate.date :
         model.balance == null ? 'Saldo parcial o capital inicial por configurar' : 'Tipo de cambio pendiente'}</p>
-      <Curve events={model.events} opening={model.balance == null ? null : settings.opening} />
-      <div className="balance-breakdown">
-        {[[week, 'Esta semana'], [month, 'Este mes'], [model.profit, 'Resultado registrado']].map(([amount, label]) =>
-          <div key={label}><span>{label}</span><strong className={financialClass(amount)}>{model.available ? usd(amount, 'exceptZero') : '—'}</strong></div>)}
+      {settings.opening == null && <div className="button-row"><button className="primary" onClick={() => open('settings')}>Establecer capital inicial</button></div>}
+      <div className="period-switch" aria-label="Periodo financiero">
+        {Object.entries(PERIODS).map(([key, label]) => <button key={key} aria-pressed={period === key} onClick={() => setPeriod(key)}>{label}</button>)}
       </div>
+      {model.available && settings.opening != null && <Curve points={balanceHistory(model.events, settings.opening, window)} window={window} />}
+      <div className="balance-breakdown">
+        <div><span>Ganancia neta · {PERIODS[period]}</span><strong className={financialClass(profit)}>{model.available ? usd(profit, 'exceptZero') : '—'}</strong></div>
+        <div><span>Torneos pendientes</span><strong>{pendingTournaments}</strong></div>
+      </div>
+    </Card>,
+    performance: <Card title="Rendimiento de torneos" icon="chart" action={<button className="text-button" onClick={() => navigate('sessions')}>Ver torneos</button>}>
+      <p className="muted">{PERIODS[period]} · {stats.completed} cerrados de {tournaments.length} registrados</p>
+      <div className="balance-breakdown">
+        <div><span>ROI</span><strong>{pct(stats.roi)}</strong></div>
+        <div><span>ABI</span><strong>{stats.abi == null ? '—' : usd(stats.abi)}</strong></div>
+        <div><span>ITM ordinario</span><strong>{pct(itm)}</strong></div>
+      </div>
+      {!stats.completed && <Empty>Completa el resultado de un torneo para ver sus métricas.</Empty>}
     </Card>,
     time: <Card title="Tiempo esta semana" icon="time" action={<button className="text-button" onClick={() => navigate('mental')}>Ver semana <Icon name="arrow" size={15} /></button>}>
       <TimeRow label="Póker" actual={totals.poker.actual} reference={settings.limit} limit />
@@ -88,6 +91,10 @@ export function Dashboard({ today, model, settings, rate, records, totals, navig
   }
   return <>
     <PageHeading title="Inicio" subtitle={dayLabel(today)} />
+    {!widgets.includes('bankroll') && widgets.includes('performance') && <div className="period-switch" aria-label="Periodo financiero">
+      {Object.entries(PERIODS).map(([key, label]) => <button key={key} aria-pressed={period === key} onClick={() => setPeriod(key)}>{label}</button>)}
+    </div>}
+    {widgets.length === 0 && <Card><button onClick={() => open('settings')}>Elegir tarjetas de Inicio</button></Card>}
     <div className="dashboard-grid">{widgets.map((key) => cards[key] && <div className={key === 'bankroll' ? 'full-width' : ''} key={key}>{cards[key]}</div>)}</div>
   </>
 }
@@ -129,6 +136,7 @@ export function Bankroll({ model, settings, records, open }) {
         <div className="balance">{model.balance == null ? '—' : usd(model.balance)} <small>USD</small></div>
         <p className="muted">{settings.reserve > 0 ? usd(settings.reserve) + ' de reserva personal' : 'Sin reserva personal configurada'}</p>
         {model.balance != null && <p className="subtle-line">Disponible sobre la reserva · {usd(Math.max(0, model.balance - (settings.reserve ?? 0)))}</p>}
+        {settings.moneyLimit != null && <p className="subtle-line">Límite personal por combinación · {usd(settings.moneyLimit)}</p>}
         <div className="button-row"><button onClick={() => open('transaction', { type: 'deposit' })}>Depósito</button>
           <button onClick={() => open('transaction', { type: 'withdrawal' })}>Retiro</button>
           <button onClick={() => open('transaction', { type: 'bonus' })}>Otros movimientos</button></div>
@@ -160,6 +168,9 @@ export function Bankroll({ model, settings, records, open }) {
           <TextField label="Cantidad de ese buy-in" type="number" min="0" max="10000" value={customCount} onChange={(e) => setCustomCount(e.target.value)} />
         </div>
         {error && <p role="alert" className="error">{error}</p>}
+        {scenario && settings.moneyLimit != null && scenario.cost > settings.moneyLimit &&
+          <p className="attention" role="status">La exposición supera tu límite personal por {usd(scenario.cost - settings.moneyLimit)}.</p>}
+        {scenario && amount > 0 && <p className="subtle-line">Referencias hipotéticas · {[50, 100, 150].map((count) => count + ' entradas a ' + usd(Math.floor(amount / count))).join(' · ')}</p>}
         {scenario && <div className="balance-breakdown planner-results">
           <div><span>Coste total</span><strong>{usd(scenario.cost)}</strong></div>
           <div><span>Buy-in promedio</span><strong>{scenario.average == null ? '—' : usd(scenario.average)}</strong></div>

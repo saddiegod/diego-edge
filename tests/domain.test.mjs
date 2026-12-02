@@ -138,3 +138,70 @@ test('la configuración de prueba excluye Supabase de producción y claves priva
   assert.ok(backendConfig({ VITE_SUPABASE_URL: 'https://fixture-diego.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_example' }).problem)
   assert.equal(backendConfig({ VITE_SUPABASE_URL: 'https://fixture-diego.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: key }).key, key)
 })
+
+test('el gráfico arrastra el saldo anterior y recorta el periodo por fecha', async () => {
+  const { balanceHistory, financeWindow } = await import('../src/domain/finance.js')
+  const events = [{ day: '2026-10-01', balance: 1000 }, { day: '2026-12-02', balance: -500 }]
+  const window = financeWindow('2026-12-02', '7', events)
+  assert.deepEqual(balanceHistory(events, 5000, window), [
+    ['2026-11-26', 6000], ['2026-12-02', 6000], ['2026-12-02', 5500], ['2026-12-03', 5500],
+  ])
+  assert.equal(balanceHistory([{ day: null }], 5000, window), null)
+})
+
+test('beneficio por hora combina cash y torneos vinculados sin duplicar horas', async () => {
+  const { coveredProfit } = await import('../src/domain/finance.js')
+  const sessions = [
+    { id: 'a', payload: { endedAt: 3600000, intervals: [[0, 3600000]], cashResult: 200 } },
+    { id: 'b', payload: { endedAt: 3600000, intervals: [[1800000, 3600000]], cashResult: 100 } },
+  ]
+  const item = { sessionId: 'a', completed: true, buyIn: 100, reentries: 0, addOns: 0, prize: 350, bounty: 0, otherPrizes: 0 }
+  assert.deepEqual(coveredProfit(sessions, [{ payload: item }]), { perHour: 550, hours: 1 })
+  assert.equal(coveredProfit(sessions, [{ payload: { ...item, completed: false } }]).perHour, null)
+})
+
+test('Hold’em evalúa rueda, full doble, kicker y empate de tablero', async () => {
+  const { evaluateHand, headsUpEquity } = await import('../src/domain/holdem.js')
+  assert.equal(evaluateHand('As 2s 3s 4s 5s Kd Qc'.split(' ')).name, 'Escalera de color')
+  assert.equal(evaluateHand('As Ah Ad Ks Kc Kd 3c'.split(' ')).name, 'Full')
+  assert.ok(evaluateHand('As Ad Kc Qd 9h Js 3s'.split(' ')).value > evaluateHand('As Ad Kc Qd 9h Ts 3s'.split(' ')).value)
+  const result = headsUpEquity(['2h', '3h'], 'As Ks Qs Js Ts'.split(' '), [{ cards: ['4c', '5c'], weight: 1 }])
+  assert.equal(result.equity, 0.5)
+  assert.equal(result.method, 'exact')
+})
+
+test('equity ponderada, bloqueadores, outs e ICM conservan sus denominadores', async () => {
+  const { headsUpEquity, icm, combinations, immediateOuts, stackToPot } = await import('../src/domain/holdem.js')
+  const board = '2s 5c 7d 9h Jc'.split(' ')
+  const result = headsUpEquity(['As', 'Ad'], board, [
+    { cards: ['Js', 'Jh'], weight: 3 }, { cards: ['Ks', 'Kh'], weight: 1 }, { cards: ['As', 'Ks'], weight: 99 },
+  ])
+  assert.equal(result.equity, 0.25)
+  assert.equal(result.blocked, 1)
+  assert.equal(combinations(52, 2), 1326)
+  assert.equal(stackToPot(2000, 500), 4)
+  assert.deepEqual(immediateOuts(['As', 'Ad'], ['Ks', 'Kh'], '2s 5c Kd 9h'.split(' ')).sort(), ['Ac', 'Ah'])
+  assert.deepEqual(icm([50, 50], [80, 20]), [50, 50])
+  assert.deepEqual(icm([75, 25], [80, 20]), [65, 35])
+  const sim = headsUpEquity(['As', 'Ad'], [], [{ cards: ['Ks', 'Kh'], weight: 1 }], 100, () => 0.5)
+  assert.equal(sim.method, 'simulation')
+  assert.equal(sim.trials, 100)
+})
+
+test('reconstrucción NLHE valida turnos, all-ins y dos botes con manos conocidas', async () => {
+  const { reconstruct } = await import('../src/domain/handReplay.js')
+  const hand = {
+    sb: 5, bb: 10, ante: 0, board: ['2s', '3s', '5d', '8c', 'Jh'],
+    players: [{ stack: 300, cards: ['As', 'Ac'] }, { stack: 100, cards: ['Js', 'Jc'] }, { stack: 300, cards: ['Qs', 'Qc'] }],
+    actions: [{ type: 'raise', seat: 0, to: 300 }, { type: 'call', seat: 1 }, { type: 'call', seat: 2 },
+      { type: 'next' }, { type: 'next' }, { type: 'next' }, { type: 'next' }],
+  }
+  assert.equal(reconstruct(hand, 0).seat, 0)
+  assert.equal(reconstruct(hand, 1).seat, 1)
+  assert.equal(reconstruct(hand).pot, 700)
+  assert.deepEqual(reconstruct(hand).pots.map(({ amount, winners }) => [amount, winners]), [[300, [1]], [400, [0]]])
+  assert.throws(() => reconstruct({ ...hand, actions: [{ type: 'call', seat: 2 }] }), /turno/)
+  assert.throws(() => reconstruct({ ...hand, actions: [{ type: 'raise', seat: 0, to: 11 }] }), /mínimo/)
+  const open = reconstruct({ ...hand, actions: [{ type: 'raise', seat: 0, to: 300 }] })
+  assert.equal(open.pots.at(-1).returned, 0)
+})

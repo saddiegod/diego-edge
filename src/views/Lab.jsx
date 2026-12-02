@@ -1,27 +1,60 @@
 import { useEffect, useRef, useState } from 'react'
 import { callMath } from '../domain/poker.js'
+import { HandBuilder } from './HandBuilder.jsx'
+import { Academy, MathLab } from './StudyTools.jsx'
 import { Card, Empty, Icon, PageHeading, TextField } from './ui.jsx'
 
 function fileKey(file) {
   return JSON.stringify([file.name, file.size, file.lastModified])
 }
 
-function Replay({ hands, open }) {
+function Replay({ hands, open, scope, markDraft }) {
   const [recording, setRecording] = useState(null)
   const [error, setError] = useState('')
   const [speed, setSpeed] = useState('1')
   const video = useRef(null)
   const url = useRef(null)
+  const savedSecond = useRef(-1)
+  const [library, setLibrary] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('diego-replay-' + scope)) ?? {} } catch { return {} }
+  })
+
+  function remember(entry, patch) {
+    setLibrary((old) => {
+      const update = { ...old, [entry.key]: { ...old[entry.key], name: entry.name, ...patch, touched: Date.now() } }
+      const next = Object.fromEntries(Object.entries(update).sort((a, b) => b[1].touched - a[1].touched).slice(0, 40))
+      try { localStorage.setItem('diego-replay-' + scope, JSON.stringify(next)) } catch { /* The video remains usable. */ }
+      return next
+    })
+  }
+
+  function capture() {
+    const player = video.current
+    if (!player || player.readyState < 1) return null
+    return { videoKey: recording.key, videoName: recording.name, videoTime: player.currentTime }
+  }
+
+  function persistTime(force = false) {
+    const point = capture()
+    if (!point || (!force && Math.abs(point.videoTime - savedSecond.current) < 5)) return
+    savedSecond.current = point.videoTime
+    remember(recording, { second: point.videoTime })
+  }
 
   useEffect(() => () => { if (url.current) URL.revokeObjectURL(url.current) }, [])
 
   function load(event) {
     const file = event.target.files?.[0]
     if (!file) return
+    persistTime(true)
     if (url.current) URL.revokeObjectURL(url.current)
     url.current = URL.createObjectURL(file)
     setError('')
-    setRecording({ name: file.name, key: fileKey(file), src: url.current })
+    const entry = { name: file.name, key: fileKey(file), src: url.current }
+    savedSecond.current = library[entry.key]?.second ?? -1
+    remember(entry, {})
+    setRecording(entry)
+    markDraft(null)
   }
 
   function seek(change) {
@@ -42,12 +75,22 @@ function Replay({ hands, open }) {
   }
 
   const marks = recording ? hands.filter(({ payload }) => payload.videoKey === recording.key) : []
+  const references = new Map(Object.entries(library))
+  for (const { payload } of hands) if (payload.videoKey && !references.has(payload.videoKey)) {
+    references.set(payload.videoKey, { name: payload.videoName })
+  }
   return <Card title="Diego Replay" icon="sessions" className="replay-card">
     <label className="field"><span>Vincular una grabación local</span><input type="file" accept="video/*,.mkv" onChange={load} /></label>
     <p className="muted">El video se queda en tu dispositivo. Vuelve a elegir el mismo archivo para recuperar sus marcas.</p>
     {recording && <>
       <video ref={video} src={recording.src} controls playsInline preload="metadata"
-        onLoadedMetadata={() => { video.current.playbackRate = Number(speed) }}
+        onLoadedMetadata={() => {
+          const player = video.current
+          player.playbackRate = Number(speed)
+          const position = library[recording.key]?.second
+          if (Number.isFinite(position) && position < player.duration) player.currentTime = position
+        }}
+        onTimeUpdate={() => persistTime()} onPause={() => persistTime(true)}
         onError={() => setError('El navegador no pudo reproducir ese archivo. Prueba con MP4 (H.264/AAC) o WebM compatible.')}
         onKeyDown={keyboard} aria-label="Grabación local" />
       <div className="button-row replay-controls">
@@ -57,17 +100,35 @@ function Replay({ hands, open }) {
           {['0.5', '0.75', '1', '1.25', '1.5', '2'].map((value) => <option value={value} key={value}>{value}×</option>)}
         </select></label>
         <button className="primary" onClick={() => {
-          if (!video.current || video.current.readyState < 1) {
+          if (!capture()) {
             setError('Espera a que cargue la grabación para marcar el tiempo.')
             return
           }
-          open('hand', { prefill: { videoKey: recording.key, videoName: recording.name, videoTime: video.current.currentTime } })
+          open('hand', { prefill: capture() })
         }}>Registrar mano en este punto</button>
+        <button onClick={() => {
+          const point = capture()
+          if (point) markDraft(point)
+        }}>Vincular al constructor</button>
+        <button onClick={() => {
+          const point = capture()
+          if (!point) return
+          const marks = library[recording.key]?.marks ?? []
+          const time = Math.round(point.videoTime * 10) / 10
+          if (!marks.includes(time)) remember(recording, { marks: [...marks, time].slice(0, 100) })
+        }}>Marcar minuto</button>
       </div>
+      {(library[recording.key]?.marks ?? []).map((time) => <button key={time} className="text-button mark"
+        onClick={() => { if (video.current?.readyState > 0) video.current.currentTime = Math.min(video.current.duration, time) }}>Marca local · {time.toFixed(1)} s</button>)}
       {marks.map(({ id, payload }) => <button className="text-button mark" key={id} onClick={() => {
         if (video.current?.readyState > 0) video.current.currentTime = Math.min(video.current.duration, payload.videoTime)
       }}>Ir a {payload.videoTime.toFixed(1)} s · {payload.position || payload.street}</button>)}
     </>}
+    {references.size > 0 && <details className="disclosure"><summary>Grabaciones referenciadas · {references.size}</summary>
+      <ul className="plain-list">{[...references].map(([key, item]) => <li key={key}>
+        <strong>{item.name}</strong><span>{item.second != null ? 'Último punto local · ' + Math.floor(item.second) + ' s' : 'Vuelve a seleccionar el archivo local'}</span>
+      </li>)}</ul>
+    </details>}
     {error && <p className="error" role="alert">{error}</p>}
   </Card>
 }
@@ -95,9 +156,12 @@ function PotOdds() {
   </Card>
 }
 
-export function Lab({ records, legacy, open }) {
+export function Lab({ records, legacy, open, scope }) {
   const [search, setSearch] = useState('')
   const [pendingOnly, setPendingOnly] = useState(false)
+  const [builder, setBuilder] = useState()
+  const [draftPoint, setDraftPoint] = useState(null)
+  const [exercise, setExercise] = useState(null)
   const hands = records.filter(({ kind }) => kind === 'hand')
   const results = hands.filter(({ payload: item }) => {
     const haystack = [...(item.cards ?? []), item.street, item.note, item.position, ...(item.tags ?? [])].join(' ').toLowerCase()
@@ -107,7 +171,17 @@ export function Lab({ records, legacy, open }) {
   return <>
     <PageHeading title="Laboratorio" subtitle="Revisa después de jugar." />
     <div className="dashboard-grid">
-      <Replay hands={hands} open={open} />
+      <div className="full-width replay-workspace">
+        <Replay hands={hands} open={open} scope={scope} markDraft={setDraftPoint} />
+        <Card title="Mesa de reconstrucción" icon="lab">
+          {draftPoint && <p className="muted">{draftPoint.videoName} · {draftPoint.videoTime.toFixed(1)} s</p>}
+          <HandBuilder value={builder} update={setBuilder} />
+          <div className="button-row">
+            <button className="primary" disabled={!builder} onClick={() => open('hand', { prefill: { ...draftPoint, detail: builder } })}>Guardar reconstrucción</button>
+            {builder && <button onClick={() => { setBuilder(undefined); setDraftPoint(null) }}>Nueva reconstrucción</button>}
+          </div>
+        </Card>
+      </div>
       <Card title="Biblioteca de manos" icon="note" action={<button className="text-button" onClick={() => open('hand')}>Registrar mano</button>}>
         <TextField label="Buscar por carta, posición, etiqueta o nota" value={search} onChange={(event) => setSearch(event.target.value)} type="search" />
         <label className="check"><input type="checkbox" checked={pendingOnly} onChange={(e) => setPendingOnly(e.target.checked)} />Solo pendientes</label>
@@ -117,10 +191,17 @@ export function Lab({ records, legacy, open }) {
             <span><strong>{item.cards?.filter(Boolean).join(' ') || 'Mano'} · {item.street}</strong>
               <span className="note-preview">{[item.position, item.decision, item.note, ...item.tags].filter(Boolean).join(' · ')}</span></span>
             <span>{item.reviewed ? 'Revisada' : 'Pendiente'}</span>
-          </button></li>
+          </button>{item.detail && <button className="text-button" onClick={() => setExercise(record)}>Practicar esta mano</button>}</li>
         })}</ul> : <Empty>Sin manos en esta selección.</Empty>}
       </Card>
+      {exercise && <Card title="Ejercicio con tu mano" icon="lab">
+        <p className="muted">Avanza un paso a la vez. Puedes reconstruir tu decisión antes de mostrar el resultado.</p>
+        <HandBuilder fromStart key={exercise.id} value={exercise.payload.detail} update={(detail) => setExercise({ ...exercise, payload: { ...exercise.payload, detail } })} />
+        <div className="button-row"><button onClick={() => setExercise(null)}>Cerrar ejercicio</button></div>
+      </Card>}
       <PotOdds />
+      <MathLab />
+      <Academy scope={scope} />
       {leaks.length > 0 && <Card title="Notas técnicas anteriores" icon="note">
         <details className="disclosure"><summary>Ver {leaks.length} notas</summary>
           <ul className="plain-list">{leaks.map((item) => <li key={item.id}><strong>{item.buyin} · {item.date}</strong><span>{item.note}</span></li>)}</ul>
