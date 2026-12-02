@@ -16,3 +16,15 @@ Base auditada: `bc6fcee` en `saddiegod/diego-edge`.
 3. Aplicar las migraciones aditivas en pruebas. Mantener las tablas históricas disponibles y comprobar sus conteos con una cuenta autorizada antes de publicar.
 4. Verificar acceso de cuenta existente y deshabilitar altas públicas en Supabase Auth. Validar dos dispositivos y luego publicar la rama mediante la infraestructura existente.
 5. Ante una regresión, restaurar el despliegue anterior y conservar las tablas nuevas. Se requiere un respaldo verificado para cualquier restauración de producción.
+
+## Decisiones de implementación
+
+- Se dividió el componente principal en vistas, cálculos de dominio y persistencia dentro del mismo repositorio. Se conserva la conexión al proyecto y la lectura de las dos tablas heredadas, incluidas notas técnicas, diario previo, configuraciones y sesiones activas o archivadas. Los datos deportivos y de casino, si existen, se conservan en el respaldo.
+- Los registros nuevos usan UUID y una revisión por fila. La API guarda de forma optimista mediante comparación de revisión. Un conflicto deja el cambio local disponible para exportar o descartar explícitamente antes de abrir la versión de la nube. Los cambios financieros dejan revisiones de lectura privada. Los vínculos entre registros y sus payloads los administra por ahora la aplicación. El modelo relacional específico queda para el crecimiento de estos módulos.
+- La cola sin conexión depende de IndexedDB y funciona en primer plano o al volver a la app. El caché es por cuenta y tiene la protección del perfil del navegador del dispositivo. El cronómetro activo reside en un dispositivo. La sesión cerrada se sincroniza con sus intervalos.
+- Zona de trabajo America/Mexico_City. Cantidades nuevas en centavos USD. La conversión MXN es orientativa y conserva la última cotización disponible.
+- Capital inicial sin configurar se muestra vacío. Si existía capital inicial guardado por el usuario, se usa esa preferencia. Los $50 que el cliente anterior presentaba por defecto se dejan fuera hasta que el usuario registre su propio saldo inicial.
+- Se retiraron los objetivos monetarios por volumen, las sugerencias de subir de nivel y las inferencias de BB/100. Las matrices antiguas eran heurísticas sin procedencia de solver, por lo que se preservan en Git y quedan fuera del laboratorio actual.
+- Un torneo abierto reserva su coste para mostrar el capital disponible. Su resultado participa de las ganancias y del ROI cuando se registra el cierre. Para evitar contabilizar dos veces, el resultado libre en una sesión corresponde solo a cash.
+- La fecha de registro histórica se reconstruye desde el ID únicamente cuando parece un timestamp y no hay fecha completa. Los meses antiguos no se mezclan. La duración histórica sin intervalos queda visible en el CSV y fuera del total moderno de tiempo real.
+- La auditoría administrativa, el cierre de altas, la migración remota y la validación en el despliegue permanecen pendientes de acceso autorizado.
