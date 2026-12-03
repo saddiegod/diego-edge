@@ -264,7 +264,7 @@ test('buy-ins frecuentes validan centavos y respetan orden personalizado', async
   assert.deepEqual(quickPrices({ buyIns: [100, 25, 100] }), [100, 25])
   assert.throws(() => parseQuickPrices('1, 1.00'))
   assert.throws(() => parseQuickPrices('0'))
-  assert.equal(tournamentTitle('Classic', 25), 'Classic · $0.25')
+  assert.equal(tournamentTitle('Classic', 'No Limit Hold’em', 25), 'Classic · Hold’em · $0.25')
 })
 
 test('archivar un torneo cambia su estado y conserva el dinero comprometido', async () => {
@@ -279,4 +279,76 @@ test('archivar un torneo cambia su estado y conserva el dinero comprometido', as
   assert.equal(chosen[0].id, 'b')
   const model = ledger({ opening: 1000 }, [{ kind: 'tournament', payload: { day: '2026-12-03', buyIn: 25, reentries: 1, addOns: 0, completed: false, archived: true } }], [])
   assert.equal(model.balance, 950)
+})
+
+test('la decisión usa solo información de su calle y recorta una apuesta no igualable', async () => {
+  const { decisionAt } = await import('../src/domain/handReplay.js')
+  const hand = {
+    players: [{ stack: 40, cards: ['As', 'Ad'] }, { stack: 200, cards: ['Ks', 'Kh'] }],
+    hero: 0, sb: 5, bb: 10, ante: 0, board: ['2s', '5c', '7d', '9h', 'Jc'],
+    actions: [{ type: 'call', seat: 0 }, { type: 'check', seat: 1 }, { type: 'next' }, { type: 'bet', seat: 1, to: 100 }],
+  }
+  const pre = decisionAt(hand, 0)
+  assert.deepEqual(pre.board, [])
+  assert.deepEqual(pre.hero, ['As', 'Ad'])
+  assert.equal(pre.pot, 15)
+  assert.equal(pre.call, 5)
+  assert.equal(decisionAt(hand, 3), null)
+  const flop = decisionAt(hand, 4)
+  assert.deepEqual(flop.board, ['2s', '5c', '7d'])
+  assert.equal(flop.pot, 50) // Both paid 10 preflop; only 30 more from the opponent are contestable.
+  assert.equal(flop.call, 30)
+  assert.equal(callMath(flop.pot, flop.call).requiredEquity, 3 / 8)
+  assert.equal(flop.sprStack / flop.sprPot, 1.5)
+  assert.ok(!JSON.stringify(flop).includes('Ks'))
+})
+
+test('referencias independientes de Hold’em: turn preparado, empate, bloqueadores e ICM', async () => {
+  const { evaluateHand, headsUpEquity, icm, immediateOuts, stackToPot } = await import('../src/domain/holdem.js')
+  const { expandRange, RANGE_CLASSES } = await import('../src/domain/ranges.js')
+  assert.equal(RANGE_CLASSES.flat().length, 169)
+  assert.equal(Object.keys(Object.fromEntries(RANGE_CLASSES.flat().map((key) => [key, 1]))).length, 169)
+  const range = expandRange({ AA: 2, AKs: 3, AKo: 1 })
+  assert.deepEqual([1, 2, 3].map((weight) => range.filter((entry) => entry.weight === weight).length), [12, 6, 4])
+  const board = ['2s', '5c', '7d', '9h']
+  const kings = { cards: ['Ks', 'Kh'], weight: 1 }
+  const turn = headsUpEquity(['As', 'Ad'], board, [kings])
+  assert.equal(turn.trials, 44)
+  assert.equal(turn.equity, 42 / 44)
+  assert.equal(turn.tie, 0)
+  const royal = ['Ts', 'Js', 'Qs', 'Ks', 'As']
+  const tied = headsUpEquity(['2c', '2d'], royal, [kings, { cards: ['3h', '4h'], weight: 7 }])
+  assert.equal(tied.blocked, 1)
+  assert.equal(tied.tie, 1)
+  assert.equal(tied.equity, 1 / 2)
+  const scoped = headsUpEquity(['As', 'Ad'], [...board, 'Jc'], expandRange({ AA: 3, KK: 1 }))
+  assert.equal(scoped.blocked, 5)
+  assert.equal(scoped.tie, 1 / 3)
+  assert.equal(scoped.equity, 5 / 6)
+  const flush = immediateOuts(['As', 'Ks'], ['Qh', 'Qd'], ['Qs', '8s', '3c', '2d'])
+  assert.deepEqual(new Set(flush), new Set(['4s', '5s', '6s', '7s', '9s', 'Ts', 'Js']))
+  assert.ok(evaluateHand(['2s', '3d', '4h', '5c', '6c']).value > evaluateHand(['As', '2d', '3h', '4c', '5c']).value)
+  assert.throws(() => evaluateHand(['As', 'As', '3h', '4c', '5c']))
+  assert.deepEqual(callMath(120, 40, .30), { requiredEquity: .25, ev: 8 })
+  assert.equal(stackToPot(1200, 300), 4)
+  assert.equal(stackToPot(1200, 0), null)
+  const shares = icm([50, 30, 20], [60, 30, 10])
+  const second = .30 * 50 / 70 + .20 * 50 / 80
+  assert.ok(Math.abs(shares[0] - (60 * .5 + 30 * second + 10 * (.5 - second))) < 1e-10)
+  assert.ok(Math.abs(shares.reduce((sum, value) => sum + value, 0) - 100) < 1e-10)
+})
+
+test('Monte Carlo heads-up para dos pares de ases respeta simetría y precisión pedida', async () => {
+  const { headsUpEquity } = await import('../src/domain/holdem.js')
+  let state = 1729
+  const next = () => {
+    state = (Math.imul(1664525, state) + 1013904223) >>> 0
+    return state / 2 ** 32
+  }
+  const result = headsUpEquity(['As', 'Ad'], [], [{ cards: ['Ac', 'Ah'], weight: 1 }], 2500, next)
+  assert.equal(result.method, 'simulation')
+  assert.equal(result.trials, 2500)
+  assert.ok(result.tie > .9)
+  assert.ok(result.error > 0)
+  assert.ok(Math.abs(result.equity - .5) < .02)
 })

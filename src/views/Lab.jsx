@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { callMath } from '../domain/poker.js'
 import { HandBuilder } from './HandBuilder.jsx'
+import { DecisionAnalysis } from './DecisionAnalysis.jsx'
 import { Academy, MathLab } from './StudyTools.jsx'
-import { Card, Empty, Icon, PageHeading, TextField } from './ui.jsx'
+import { Card, Empty, Field, Icon, PageHeading, TextField } from './ui.jsx'
 
 function fileKey(file) {
   return JSON.stringify([file.name, file.size, file.lastModified])
@@ -155,9 +156,14 @@ function PotOdds({ evMode = false }) {
   </Card>
 }
 
+const REVIEW_STATES = { pending: 'Pendiente', reviewing: 'En revisión', reviewed: 'Revisada' }
+const reviewState = (hand) => hand.reviewState ?? (hand.reviewed ? 'reviewed' : 'pending')
+const showAnalysis = (info) => <DecisionAnalysis {...info} />
+
 export function Lab({ records, legacy, open, scope, initialView, settings, saveSettings, settingsPending }) {
   const [search, setSearch] = useState('')
-  const [pendingOnly, setPendingOnly] = useState(initialView === 'pending')
+  const [filters, setFilters] = useState({ review: initialView === 'pending' ? 'open' : '', favorite: false })
+  function filter(key, value) { setFilters({ ...filters, [key]: value }) }
   const [view, setView] = useState(initialView?.startsWith('lesson:') ? 'academy' : initialView === 'pending' ? 'library' : initialView ?? 'replay')
   const [calc, setCalc] = useState('odds')
   const [immersive, setImmersive] = useState(false)
@@ -181,9 +187,14 @@ export function Lab({ records, legacy, open, scope, initialView, settings, saveS
   const [exercise, setExercise] = useState(null)
   const hands = records.filter(({ kind }) => kind === 'hand')
   const results = hands.filter(({ payload: item }) => {
-    const haystack = [...(item.cards ?? []), item.street, item.note, item.position, ...(item.tags ?? [])].join(' ').toLowerCase()
-    return (!pendingOnly || !item.reviewed) && haystack.includes(search.toLowerCase().trim())
-  })
+    const haystack = [...(item.cards ?? []), item.street, item.note, item.learned, item.position, ...(item.tags ?? []), ...(item.concepts ?? [])].join(' ').toLowerCase()
+    return (!filters.review || (filters.review === 'open' ? reviewState(item) !== 'reviewed' : reviewState(item) === filters.review)) &&
+      (!filters.favorite || item.favorite || item.revisit) && (!filters.from || (item.day && item.day >= filters.from)) &&
+      (!filters.sessionId || item.sessionId === filters.sessionId) && (!filters.tournamentId || item.tournamentId === filters.tournamentId) &&
+      (!filters.street || item.street === filters.street) && haystack.includes(search.toLowerCase().trim())
+  }).sort((first, second) => (second.payload.day ?? '').localeCompare(first.payload.day ?? ''))
+  const sessions = new Map(records.filter(({ kind }) => kind === 'session').map(({ id, payload }) => [id, payload.day]))
+  const tournaments = new Map(records.filter(({ kind }) => kind === 'tournament').map(({ id, payload }) => [id, payload.title]))
   const leaks = legacy?.filter(({ type }) => type === 'leak') ?? []
   useEffect(() => {
     if (!immersive) return
@@ -210,7 +221,7 @@ export function Lab({ records, legacy, open, scope, initialView, settings, saveS
         <div hidden={panel === 'table'}><Replay hands={hands} open={open} scope={scope} markDraft={(point) => rememberDraft({ point })} /></div>
         <div hidden={panel === 'video'}><Card title="Mesa de reconstrucción" icon="lab">
           {draftPoint && <p className="muted">{draftPoint.videoName} · {draftPoint.videoTime.toFixed(1)} s</p>}
-          <HandBuilder key={builderKey} value={builder} update={(detail) => rememberDraft({ detail })} />
+          <HandBuilder key={builderKey} value={builder} update={(detail) => rememberDraft({ detail })} renderAnalysis={showAnalysis} />
           <div className="button-row">
             <button className="primary" disabled={!builder} onClick={() => open('hand', { prefill: { ...draftPoint, detail: builder }, afterSave: clearDraft })}>Guardar reconstrucción</button>
             {builder && <button onClick={() => { if (window.confirm('¿Descartar el borrador actual?')) clearDraft() }}>Descartar borrador</button>}
@@ -219,21 +230,40 @@ export function Lab({ records, legacy, open, scope, initialView, settings, saveS
       </div></div>
       {view === 'library' && <div className="full-width"><Card title="Biblioteca de manos" icon="note" action={<button className="text-button" onClick={() => open('hand')}>Registrar mano</button>}>
         <TextField label="Buscar por carta, posición, etiqueta o nota" value={search} onChange={(event) => setSearch(event.target.value)} type="search" />
-        <label className="check"><input type="checkbox" checked={pendingOnly} onChange={(e) => setPendingOnly(e.target.checked)} />Solo pendientes</label>
+        <details className="disclosure"><summary>Filtrar manos</summary>
+          <div className="form-grid">
+            <Field label="Estado de revisión"><select value={filters.review} onChange={(e) => filter('review', e.target.value)}>
+              <option value="">Todos</option><option value="open">Por revisar</option>
+              {Object.entries(REVIEW_STATES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select></Field>
+            <TextField label="Desde" type="date" value={filters.from ?? ''} onChange={(e) => filter('from', e.target.value)} />
+            <Field label="Sesión"><select value={filters.sessionId ?? ''} onChange={(e) => filter('sessionId', e.target.value)}>
+              <option value="">Todas</option>{[...sessions].map(([id, day]) => <option key={id} value={id}>{day}</option>)}
+            </select></Field>
+            <Field label="Torneo"><select value={filters.tournamentId ?? ''} onChange={(e) => filter('tournamentId', e.target.value)}>
+              <option value="">Todos</option>{[...tournaments].map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+            </select></Field>
+            <Field label="Calle"><select value={filters.street ?? ''} onChange={(e) => filter('street', e.target.value)}>
+              <option value="">Todas</option>{['Preflop', 'Flop', 'Turn', 'River'].map((street) => <option key={street}>{street}</option>)}
+            </select></Field>
+          </div>
+          <label className="check"><input type="checkbox" checked={filters.favorite} onChange={(e) => filter('favorite', e.target.checked)} />Favoritas o marcadas para repaso</label>
+        </details>
         {results.length ? <ul className="plain-list">{results.map((record) => {
           const item = record.payload
           return <li key={record.id}><button className="record-button" onClick={() => open('hand', { existing: record })}>
             <span><strong>{item.cards?.filter(Boolean).join(' ') || 'Mano'} · {item.street}</strong>
-              <span className="note-preview">{[item.position, item.decision, item.note, ...(item.tags ?? [])].filter(Boolean).join(' · ')}</span></span>
-            <span>{item.reviewed ? 'Revisada' : 'Pendiente'}</span>
-          </button>{item.detail && <button className="text-button" onClick={() => { setExercise(record); setView('training') }}>Practicar esta mano</button>}</li>
+              <span>{[item.day, item.position, tournaments.get(item.tournamentId), item.favorite && 'Favorita', item.revisit && 'Repasar'].filter(Boolean).join(' · ')}</span>
+              <span className="note-preview">{[item.decision, item.note, item.learned, ...(item.tags ?? []), ...(item.concepts ?? [])].filter(Boolean).join(' · ')}</span></span>
+            <span>{REVIEW_STATES[reviewState(item)]}</span>
+          </button>{item.detail && <button className="text-button" onClick={() => { setExercise(record); setView('training') }}>Analizar esta mano</button>}</li>
         })}</ul> : <Empty>Sin manos en esta selección.</Empty>}
       </Card>
       </div>}
       {view === 'training' && (exercise ? <Card title="Ejercicio con tu mano" className="full-width" icon="lab">
-        <p className="muted">Avanza un paso a la vez. Puedes reconstruir tu decisión antes de mostrar el resultado.</p>
-        <HandBuilder fromStart key={exercise.id} value={exercise.payload.detail} update={(detail) => setExercise({ ...exercise, payload: { ...exercise.payload, detail } })} />
-        <div className="button-row"><button onClick={() => setExercise(null)}>Cerrar ejercicio</button></div>
+        <HandBuilder fromStart key={exercise.id} value={exercise.payload.detail} renderAnalysis={showAnalysis}
+          update={(detail) => setExercise({ ...exercise, payload: { ...exercise.payload, detail } })} />
+        <div className="button-row"><button onClick={() => { setExercise(null); setView('library') }}>Cerrar ejercicio</button></div>
       </Card> : <Academy {...{ scope, settings, saveSettings, settingsPending }} training />)}
       {view === 'calculators' && <div className="full-width">
         <nav className="section-nav" aria-label="Calculadoras de Hold’em">

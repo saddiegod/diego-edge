@@ -1,6 +1,7 @@
+import { equitySummary, useEquity } from './useEquity.js'
 import { CardsText } from './VisualCards.jsx'
 import { useState } from 'react'
-import { combinations, evaluateHand, headsUpEquity, icm, immediateOuts, stackToPot, validateCards } from '../domain/holdem.js'
+import { combinations, evaluateHand, icm, immediateOuts, stackToPot, validateCards } from '../domain/holdem.js'
 import { callMath } from '../domain/poker.js'
 import { Card, Field, TextField } from './ui.jsx'
 
@@ -23,7 +24,8 @@ function numbers(text) {
 export function MathLab({ tool = 'equity' }) {
   const [answer, setAnswer] = useState('')
   const [error, setError] = useState('')
-  function calculate(event) {
+  const equity = useEquity()
+  async function calculate(event) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     setError('')
@@ -33,13 +35,9 @@ export function MathLab({ tool = 'equity' }) {
         const hero = cards(data.get('hero'))
         const board = cards(data.get('board'))
         const range = parseRange(data.get('range'))
-        const report = headsUpEquity(hero, board, range)
-        const outs = range.length === 1 ? immediateOuts(hero, range[0].cards, board) : null
+        const { report, outs } = await equity.calculate({ hero, board, range })
         setAnswer([
-          report.method === 'exact' ? 'Enumeración exacta' : 'Estimación Monte Carlo',
-          'Equity ' + (report.equity * 100).toFixed(2) + '% · empate ' + (report.tie * 100).toFixed(2) + '%',
-          report.trials + ' evaluaciones · ' + report.blocked + ' combinaciones bloqueadas',
-          report.error != null && 'Error muestral aproximado (95 %): ±' + (report.error * 100).toFixed(2) + ' puntos porcentuales',
+          ...equitySummary(report),
           outs && 'Cartas que te ponen por delante en la próxima calle: ' + (outs.join(', ') || 'ninguna') + '. En flop puede haber cambios en river.',
         ].filter(Boolean).join('\n'))
       } else if (tool === 'outs') {
@@ -76,6 +74,7 @@ export function MathLab({ tool = 'equity' }) {
   return <Card title={descriptions[tool][0]} icon="chart">
     <p className="muted">{descriptions[tool][1]}</p>
     <form key={tool} className="editor" onSubmit={calculate}>
+      <fieldset className="math-fields" disabled={equity.pending}>
       {tool === 'equity' && <>
         <CardsText label="Tus dos cartas" name="hero" limit={2} placeholder="As Kd" required />
         <CardsText label="Tablero (opcional)" name="board" limit={5} placeholder="7h 8d 2c" />
@@ -95,7 +94,8 @@ export function MathLab({ tool = 'equity' }) {
         <TextField label="Stacks separados por coma" name="stacks" placeholder="4000, 3000, 3000" required />
         <TextField label="Premios separados por coma" name="payouts" placeholder="50, 30, 20" required />
       </>}
-      <div><button className="primary">Calcular</button></div>
+      </fieldset>
+      <div><button className="primary" disabled={equity.pending}>{equity.pending ? 'Calculando…' : 'Calcular'}</button></div>
     </form>
     {answer && <output className="note-preview">{answer}</output>}
     {error && <p role="alert" className="error">{error}</p>}

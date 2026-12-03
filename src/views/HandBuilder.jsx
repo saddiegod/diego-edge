@@ -4,16 +4,16 @@ import { actionLabels, positionNames, reconstruct, streets } from '../domain/han
 import { Field, TextField } from './ui.jsx'
 
 const emptySeat = () => ({ stack: '', cards: ['', ''] })
-const initialHand = () => ({ players: [emptySeat(), emptySeat()], hero: 0, sb: '', bb: '', ante: 0, board: Array(5).fill(''), actions: [] })
+const initialHand = (cards = []) => ({ players: [{ ...emptySeat(), cards: [cards[0] ?? '', cards[1] ?? ''] }, emptySeat()], hero: 0, sb: '', bb: '', ante: 0, board: Array(5).fill(''), actions: [] })
 
-export function HandBuilder({ value, update, fromStart = false, renderAnalysis }) {
+export function HandBuilder({ value, update, fromStart = false, renderAnalysis, initialCards }) {
   const [raise, setRaise] = useState('')
   const [error, setError] = useState('')
   const [index, setIndex] = useState(fromStart ? 0 : null)
   const [showResult, setShowResult] = useState(false)
   const [past, setPast] = useState([])
   const [future, setFuture] = useState([])
-  const hand = value ?? initialHand()
+  const hand = value ?? initialHand(initialCards)
   const positions = positionNames[hand.players.length]
   const step = Math.min(index ?? hand.actions.length, hand.actions.length)
   const inBB = hand.unit === 'bb'
@@ -122,6 +122,14 @@ export function HandBuilder({ value, update, fromStart = false, renderAnalysis }
     {editing && trace?.seat == null && trace?.street < 4 && trace.live.length > 1 &&
       <button type="button" onClick={() => append('next')}>Pasar a {streets[trace.street + 1]}</button>}
     {hand.actions.length > 0 && <>
+      {fromStart && <Field label="Ir a una decisión propia"><select value={hand.actions[step]?.seat === hand.hero ? String(step) : ''} onChange={(event) => {
+        if (event.target.value === '') return
+        setIndex(Number(event.target.value))
+        setShowResult(false)
+      }}>
+        <option value="">Seleccionar decisión</option>
+        {hand.actions.map((action, i) => action.seat === hand.hero && <option key={i} value={i}>Paso {i + 1} · antes de {actionLabels[action.type]}</option>)}
+      </select></Field>}
       <div className="button-row">
         <button type="button" disabled={step === 0} onClick={() => { setIndex(step - 1); setShowResult(false) }}>Paso anterior</button>
         <button type="button" disabled={editing} onClick={() => setIndex(Math.min(step + 1, hand.actions.length))}>Paso siguiente</button>

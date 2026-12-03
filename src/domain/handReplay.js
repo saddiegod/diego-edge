@@ -116,3 +116,28 @@ export function validateDraft(detail) {
   if (!detail.actions.length) return
   reconstruct(detail)
 }
+
+export function decisionAt(hand, step, trace = reconstruct(hand, step)) {
+  if (trace.seat !== hand.hero) return null
+  const hero = trace.state[hand.hero]
+  const call = Math.min(trace.toCall, hero.stack)
+  // Cap every contribution at the amount the hero could contest after calling.
+  // This keeps an opponent's unmatchable shove out of the pot odds.
+  const pot = trace.state.reduce((sum, player) => sum + Math.min(player.paid, hero.paid + call), 0)
+  const headsUp = trace.live.length === 2
+  const opponent = trace.live.find((seat) => seat !== hand.hero)
+  const effective = headsUp ? Math.min(hero.stack, trace.state[opponent].stack) : null
+  let streetStart = step
+  while (streetStart > 0 && hand.actions[streetStart - 1].type !== 'next') streetStart -= 1
+  const start = streetStart === step ? trace : reconstruct(hand, streetStart)
+  const sprPot = start.state.reduce((sum, player) => sum + player.paid, 0)
+  const sprStack = headsUp && start.live.length === 2 ? Math.min(start.state[hand.hero].stack, start.state[opponent].stack) : null
+  return {
+    hero: hand.players[hand.hero].cards,
+    board: hand.board.slice(0, [0, 3, 4, 5][trace.street]),
+    position: positionNames[hand.players.length][hand.hero],
+    street: streets[trace.street], headsUp, pot, call, effective, sprPot, sprStack,
+    actions: hand.actions.slice(streetStart, step).map((action) => positionNames[hand.players.length][action.seat] + ' ' + labels[action.type] +
+      (action.to != null ? ' ' + action.to : '')),
+  }
+}

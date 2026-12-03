@@ -240,7 +240,7 @@ function CheckinFields({ item }) {
   </>
 }
 
-function HandFields({ item, sessionRows, tournamentRows }) {
+function HandFields({ item, today, sessionRows, tournamentRows }) {
   const [known, setKnown] = useState(item.cards ?? ['', ''])
   return <>
     <div className="form-grid hand-quick-cards">
@@ -250,6 +250,7 @@ function HandFields({ item, sessionRows, tournamentRows }) {
     <Field label="Motivo de revisión"><textarea name="note" maxLength="4000" defaultValue={item.note} /></Field>
     <details className="disclosure"><summary>Contexto y seguimiento</summary>
     <div className="form-grid">
+      <TextField label="Fecha de la mano" name="handDay" type="date" defaultValue={item.day ?? today} />
       <ListField label="Posición" name="position" choices={['UTG', 'MP', 'HJ', 'CO', 'BTN', 'SB', 'BB']} defaultValue={item.position} />
       <TextField label="Stack efectivo (BB)" name="stack" type="number" min="0" max="10000" step=".01" defaultValue={item.stack ?? ''} />
       <Field label="Calle"><select name="street" defaultValue={item.street ?? 'Preflop'}>{['Preflop', 'Flop', 'Turn', 'River'].map((street) => <option key={street}>{street}</option>)}</select></Field>
@@ -269,7 +270,13 @@ function HandFields({ item, sessionRows, tournamentRows }) {
     <Field label="Evaluación"><select name="assessment" defaultValue={item.assessment ?? ''}>
       <option value="">Sin clasificar</option><option value="error">Error confirmado</option><option value="discuss">Decisión discutible</option><option value="unknown">Información insuficiente</option>
     </select></Field>
-    <label className="check"><input name="reviewed" type="checkbox" defaultChecked={item.reviewed} />Marcar como revisada</label>
+    <Field label="Estado de revisión"><select name="reviewState" defaultValue={item.reviewState ?? (item.reviewed ? 'reviewed' : 'pending')}>
+      <option value="pending">Pendiente</option><option value="reviewing">En revisión</option><option value="reviewed">Revisada</option>
+    </select></Field>
+    <label className="check"><input name="favorite" type="checkbox" defaultChecked={item.favorite} />Favorita</label>
+    <label className="check"><input name="revisit" type="checkbox" defaultChecked={item.revisit} />Volver a estudiar</label>
+    <TextField label="Conceptos (separados por coma)" name="concepts" maxLength="250" defaultValue={item.concepts?.join(', ')} />
+    <Field label="Qué aprendí"><textarea name="learned" maxLength="3000" defaultValue={item.learned} /></Field>
     </details>
   </>
 }
@@ -318,11 +325,13 @@ const collectors = {
     const chosen = [valueOf(form, 'card0'), valueOf(form, 'card1')]
     if (chosen[0] && chosen[0] === chosen[1]) throw new Error('Una carta solo puede aparecer una vez.')
     if (!item.detail && !chosen.some(Boolean) && !valueOf(form, 'decision') && !valueOf(form, 'note')) throw new Error('Añade una carta, una decisión o un motivo de revisión.')
-    return { ...item, cards: chosen, position: valueOf(form, 'position'), street: valueOf(form, 'street'),
+    const reviewState = valueOf(form, 'reviewState')
+    return { ...item, cards: chosen, day: requireDay(valueOf(form, 'handDay')), position: valueOf(form, 'position'), street: valueOf(form, 'street'),
       stack: valueOf(form, 'stack') ? Number(valueOf(form, 'stack')) : null,
       decision: valueOf(form, 'decision'), result: valueOf(form, 'result'), tags: csvText(form, 'tags'),
       sessionId: valueOf(form, 'sessionId') || null, tournamentId: valueOf(form, 'tournamentId') || null,
-      note: valueOf(form, 'note'), assessment: valueOf(form, 'assessment'), reviewed: form.has('reviewed') }
+      note: valueOf(form, 'note'), assessment: valueOf(form, 'assessment'), reviewState, reviewed: reviewState === 'reviewed',
+      favorite: form.has('favorite'), revisit: form.has('revisit'), concepts: csvText(form, 'concepts'), learned: valueOf(form, 'learned') }
   },
 }
 
@@ -352,7 +361,6 @@ export function Editor({ kind, context, today, records, close, save, settings, a
           ? { ...item, opening: centsFrom(valueOf(form, 'opening')) }
           : collectors[kind](form, kind === 'hand' && detail ? { ...item, detail } : item)
       if (kind === 'hand') {
-        if (!existing) payload.day = today
         if (payload.reviewed && !item.reviewed) payload.reviewedDay = today
         if (!payload.reviewed) payload.reviewedDay = null
       }
@@ -417,9 +425,9 @@ export function Editor({ kind, context, today, records, close, save, settings, a
         <label className="check"><input type="checkbox" name="habit" defaultChecked={item.habit ?? Boolean(context.habit)} />Seguir como hábito</label>
       </>)}
       {kind === 'hand' && <>
-        <HandFields item={item} sessionRows={sessionRows} tournamentRows={tournamentRows} />
+        <HandFields item={item} today={today} sessionRows={sessionRows} tournamentRows={tournamentRows} />
         <details className="disclosure"><summary>Reconstrucción de Hold’em</summary>
-          <HandBuilder value={detail} update={setDetail} />
+          <HandBuilder value={detail} initialCards={item.cards} update={setDetail} />
         </details>
       </>}
       {error && <p className="error" role="alert">{error}</p>}
