@@ -1,20 +1,23 @@
-import { useEffect, useState } from 'react'
+import { tournamentState } from './domain/tournaments.js'
+import { LESSON_TITLES } from './domain/lessonTitles.js'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { setupProblem, supabase } from './supabase.js'
 import { deleteSnapshot } from './data/cache.js'
 import { exportJson, exportLegacyCsv } from './data/export.js'
 import { fetchHistory } from './data/repository.js'
 import { useExchangeRate } from './data/useExchangeRate.js'
 import { useWorkspace } from './data/useWorkspace.js'
-import { dayAt } from './domain/dates.js'
+import { dateTimeAt, dayAt } from './domain/dates.js'
 import { ledger } from './domain/finance.js'
 import { activeRecords, weekTotals } from './domain/planning.js'
 import { Bankroll, Dashboard } from './views/Dashboard.jsx'
 import { Editor } from './views/Editors.jsx'
-import { Lab } from './views/Lab.jsx'
 import { Mental } from './views/Mental.jsx'
 import { Sessions } from './views/Sessions.jsx'
 import { useTimer } from './data/useTimer.js'
 import { Brand, Card, Dialog, Empty, Icon, PageHeading, TextField } from './views/ui.jsx'
+
+const Lab = lazy(() => import('./views/Lab.jsx').then(({ Lab }) => ({ default: Lab })))
 
 const NAVIGATION = [
   ['home', 'Inicio'], ['sessions', 'Sesiones'], ['lab', 'Laboratorio'], ['mental', 'Mental'],
@@ -129,13 +132,38 @@ function legacyPreferences(user) {
   const old = user.user_metadata ?? {}
   const amount = old.base_capital?.poker
   const opening = amount != null && amount !== '' && Number.isFinite(Number(amount)) ? Math.round(Number(amount) * 100) : null
-  const accent = /^#[a-f\d]{6}$/i.test(old.accent ?? '') ? old.accent : '#b3adff'
+  const accent = /^#[a-f\d]{6}$/i.test(old.accent ?? '') ? old.accent : '#a7dfbf'
   return { opening, reserve: 0, limit: null, accent }
+}
+
+function SearchDialog({ records, close, open, navigate }) {
+  const [query, setQuery] = useState('')
+  const kinds = { tournament: 'Torneo', session: 'Sesión', hand: 'Mano', journal: 'Nota', activity: 'Actividad' }
+  const normalize = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const word = normalize(query.trim())
+  const matches = !word ? [] : records.filter((row) => kinds[row.kind]).map((row) => {
+    const item = row.payload
+    const title = item.title || (row.kind === 'session' ? dateTimeAt(item.startedAt).replace('T', ' · ') :
+      row.kind === 'hand' ? (item.cards ?? []).filter(Boolean).join(' ') || item.street || 'Mano' : item.note?.slice(0, 94) || kinds[row.kind])
+    return { id: row.id, title, type: kinds[row.kind], text: [title, item.day, item.note, item.format, item.decision, ...(item.tags ?? [])].filter(Boolean).join(' '),
+      select: () => open(row.kind, { existing: row }) }
+  }).concat(LESSON_TITLES.map((title, index) => ({
+    id: 'lesson-' + index, title, text: title, type: 'Lección', select: () => { close(); navigate('lab', 'lesson:' + index) },
+  }))).filter((item) => normalize(item.type + ' ' + item.text).includes(word)).slice(0, 20)
+  return <Dialog close={close} title="Buscar en Diego">
+    <TextField autoFocus label="Buscar registros o lecciones" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+    {word && !matches.length && <Empty>No encontramos coincidencias.</Empty>}
+    <ul className="plain-list">{matches.map((item) => <li key={item.id}><button className="record-button" onClick={item.select}>
+      <span>{item.title}</span><small>{item.type}</small>
+    </button></li>)}</ul>
+  </Dialog>
 }
 
 function Workspace({ user, onError }) {
   const [page, setPage] = useState('home')
   const [dialog, setDialog] = useState(null)
+  const [subview, setSubview] = useState(null)
+  const [minimized, setMinimized] = useState(false)
   const [notice, setNotice] = useState('')
   const [today, setToday] = useState(dayAt)
   const workspace = useWorkspace(user.id)
@@ -156,15 +184,23 @@ function Workspace({ user, onError }) {
   if (!model.available) model.balance = null
   const totals = weekTotals(today, activeRecords(records, 'activity'), activeRecords(records, 'session'))
 
-  function navigate(next) {
+  function navigate(next, section = null) {
     setPage(next)
+    setSubview(section)
     setNotice('')
     window.scrollTo(0, 0)
   }
 
   function open(kind, context = {}) {
     setNotice('')
-    if (kind === 'quick') {
+    if (minimized && dialog) {
+      const same = kind === dialog.kind && context.existing?.id === dialog.context.existing?.id &&
+        context.type === dialog.context.type
+      if (same || kind === 'quick') { setMinimized(false); return }
+      if (!window.confirm('¿Descartar el borrador actual para abrir otro registro?')) return
+      setMinimized(false)
+    }
+    if (kind === 'quick' || kind === 'search') {
       setDialog({ kind })
       return
     }
@@ -182,6 +218,39 @@ function Workspace({ user, onError }) {
       return
     }
     setDialog({ kind, context })
+  }
+
+  function closeEditor(saved, next) {
+    if (saved && next) {
+      const completedIds = [...(dialog.context.completedIds ?? []), dialog.context.existing.id]
+      const queuedIds = new Set(pending.map((item) => item.p_id))
+      const candidate = records.find(({ id, kind, payload }) => kind === 'tournament' && tournamentState(payload) === 'pending' &&
+        !completedIds.includes(id) && !queuedIds.has(id))
+      if (candidate) { setDialog({ kind: 'tournament', context: { existing: candidate, finishing: true, completedIds } }); return }
+      setNotice('No quedan resultados pendientes por completar en esta cola.')
+    }
+    setDialog(null)
+    setMinimized(false)
+  }
+
+  useEffect(() => {
+    function shortcut(event) {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k' || dialog) return
+      event.preventDefault()
+      setDialog({ kind: 'search' })
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [dialog])
+
+  async function startNow() {
+    if (settings.pauseUntil >= today || timer.state || !timer.ready) {
+      navigate('sessions')
+      return
+    }
+    const now = Date.now()
+    const started = await timer.update({ startedAt: now, intervals: [], runningSince: now, endedAt: null, sessionId: crypto.randomUUID() })
+    if (started) navigate('sessions')
   }
 
   async function saveEditor(kind, payload, existing) {
@@ -210,7 +279,7 @@ function Workspace({ user, onError }) {
   }
 
   const selected = page === 'bankroll' ? 'home' : page
-  return <div className="app-shell" style={{ '--accent': settings.accent }}>
+  return <div className="app-shell" data-text={settings.textSize} style={{ '--accent': settings.accent }}>
     <aside className="rail">
       <Brand />
       <nav aria-label="Secciones principales">
@@ -230,9 +299,11 @@ function Workspace({ user, onError }) {
           <span className="sync-detail">{pending.length ? pending.length + ' pendiente(s)' : status}</span>
         </button>
         <button className="icon-button mobile-settings" onClick={() => navigate('settings')} aria-label="Configuración"><Icon name="settings" /></button>
+        <button className="icon-button search-trigger" aria-label="Buscar" title="Buscar (Ctrl+K)" onClick={() => open('search')}><Icon name="search" /></button>
         <button className="primary quick-button" onClick={() => open('quick')}><Icon name="plus" size={19} /><span>Registrar</span></button>
       </header>
       <main className="content">
+        {minimized && <div className="notice draft-banner"><span>Tienes un borrador abierto.</span><button onClick={() => setMinimized(false)}>Retomar borrador</button></div>}
         {notice && <p className="notice" role="status">{notice}</p>}
         {!loaded && <p role="status" className="notice">Cargando tus datos…</p>}
         {loaded && !snapshot?.records && <p className="notice" role="status">El almacenamiento de Diego aún no está disponible. Tu historial anterior se muestra cuando está accesible.</p>}
@@ -240,10 +311,10 @@ function Workspace({ user, onError }) {
           {Object.keys(snapshot.errors).map((key) => <p key={key}>{({ sessions: 'Sesiones históricas', habits: 'Diario y hábitos anteriores', records: 'Registros de Diego' })[key]}</p>)}
           <button onClick={() => void workspace.refresh()}>Reintentar</button>
         </details>}
-        {page === 'home' && <Dashboard {...{ today, model, settings, rate, records, totals, navigate, open }} />}
-        {page === 'bankroll' && <Bankroll {...{ model, settings, records, open }} />}
-        {page === 'sessions' && <Sessions records={records} legacy={snapshot?.sessions} timer={timer} today={today} open={open} settings={settings} />}
-        {page === 'lab' && <Lab scope={user.id} records={records} legacy={snapshot?.sessions} open={open} />}
+        {page === 'home' && <Dashboard {...{ today, model, settings, rate, records, totals, navigate, open, startNow }} />}
+        {page === 'bankroll' && <Bankroll {...{ model, settings, records, open, rate, today }} />}
+        {page === 'sessions' && <Sessions key={subview ?? 'summary'} initialView={subview} records={records} legacy={snapshot?.sessions} timer={timer} today={today} open={open} settings={settings} />}
+        {page === 'lab' && <Suspense fallback={<p className="notice" role="status">Abriendo Laboratorio…</p>}><Lab key={subview ?? 'replay'} initialView={subview} saveSettings={(changes) => save('settings', { ...settings, ...changes }, currentSettings ?? { id: settingsId, revision: 0 })} settingsPending={pending.some((item) => item.p_id === settingsId)} {...{ settings }} scope={user.id} records={records} legacy={snapshot?.sessions} open={open} /></Suspense>}
         {page === 'mental' && <Mental records={records} habits={snapshot?.habits} {...{ today, settings, model, open }} />}
         {page === 'settings' && <Settings {...workspace} {...{ user, open, today, logout }} />}
       </main>
@@ -254,8 +325,9 @@ function Workspace({ user, onError }) {
           <Icon name={icon} /><span>{label}</span>
         </button>)}</div>
     </Dialog>}
-    {dialog && dialog.kind !== 'quick' && <Editor key={dialog.kind + (dialog.context.existing?.id ?? '')}
-      kind={dialog.kind} context={dialog.context} today={today} records={records} close={() => setDialog(null)} save={saveEditor} />}
+    {dialog?.kind === 'search' && <SearchDialog records={records} close={() => setDialog(null)} open={open} navigate={navigate} />}
+    {dialog && !['quick', 'search'].includes(dialog.kind) && <Editor key={dialog.kind + (dialog.context.existing?.id ?? '')}
+      kind={dialog.kind} context={dialog.context} today={today} records={records} close={closeEditor} active={!minimized} minimize={() => setMinimized(true)} settings={settings} save={saveEditor} />}
   </div>
 }
 

@@ -1,20 +1,11 @@
 import { useState } from 'react'
-import { deck } from '../domain/holdem.js'
+import { VisualCard } from './VisualCards.jsx'
 import { actionLabels, positionNames, reconstruct, streets } from '../domain/handReplay.js'
 import { Field, TextField } from './ui.jsx'
 
-const symbols = { c: '♣', d: '♦', h: '♥', s: '♠' }
-const renderCard = (card) => card ? card[0] + symbols[card[1]] : '—'
 const emptySeat = () => ({ stack: '', cards: ['', ''] })
 const initialHand = () => ({ players: [emptySeat(), emptySeat()], hero: 0, sb: '', bb: '', ante: 0, board: Array(5).fill(''), actions: [] })
 const numeric = (text) => text === '' ? '' : Number(text)
-
-function CardField({ label, card, update }) {
-  return <Field label={label}><select value={card} onChange={(event) => update(event.target.value)}>
-    <option value="">Desconocida</option>
-    {deck.map((value) => <option key={value} value={value}>{renderCard(value)}</option>)}
-  </select></Field>
-}
 
 export function HandBuilder({ value, update, fromStart = false }) {
   const [raise, setRaise] = useState('')
@@ -77,7 +68,7 @@ export function HandBuilder({ value, update, fromStart = false }) {
           <strong>{positions[seat]}{seat === hand.hero && ' · Tú'}</strong>
           <TextField label={'Stack ' + positions[seat]} type="number" min="1" step="1" value={player.stack}
             onChange={(event) => changePlayer(seat, { stack: numeric(event.target.value) })} />
-          {(seat === hand.hero || showResult) && player.cards.map((card, i) => <CardField key={i} label={positions[seat] + ' · carta ' + (i + 1)} card={card}
+          {(seat === hand.hero || showResult) && player.cards.map((card, i) => <VisualCard key={i} label={positions[seat] + ' · carta ' + (i + 1)} card={card}
             update={(next) => changePlayer(seat, { cards: player.cards.map((value, n) => i === n ? next : value) })} />)}
           {trace && <small>{trace.state[seat].folded ? 'Fold' : trace.state[seat].stack ? trace.state[seat].stack + ' fichas' : 'All-in'}</small>}
         </div>)}
@@ -85,7 +76,7 @@ export function HandBuilder({ value, update, fromStart = false }) {
     </details>
     <p className="subtle-line">{trace ? streets[trace.street] : 'Preflop'} · {trace ? trace.state.reduce((total, row) => total + row.paid, 0) + ' fichas comprometidas' : 'Completa la mesa'}</p>
     <div className="board-strip" aria-label="Cartas comunitarias">
-      {hand.board.slice(0, boardLength).map((card, i) => <CardField key={i} card={card} label={i < 3 ? 'Flop ' + (i + 1) : i === 3 ? 'Turn' : 'River'}
+      {hand.board.slice(0, boardLength).map((card, i) => <VisualCard key={i} card={card} label={i < 3 ? 'Flop ' + (i + 1) : i === 3 ? 'Turn' : 'River'}
         update={(next) => replace({ board: hand.board.map((value, n) => n === i ? next : value) })} />)}
     </div>
     {editing && trace?.seat != null && <>

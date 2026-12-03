@@ -24,3 +24,11 @@
 - Motor de estudio con ranking, equity heads-up, outs, combinaciones, SPR e ICM. Diez lecciones y práctica de pot odds.
 - Agenda diaria y semanal, hábitos, evaluaciones posteriores, pausa voluntaria y primeros informes.
 - Compatibilidad con los registros, migraciones y entorno existentes.
+
+## diego. 0.3
+
+- Identidad en minúsculas, iconos, navegación refinada, accesos directos y paneles inferiores en móvil.
+- Buy-ins de un toque y personalizables, plantillas, registro automático de nombres, cola de resultados, control de reentradas y acción Sin cobro.
+- Capital guiado, gráfica interactiva, exposición mediante contadores y estadísticas de torneos separadas.
+- Laboratorio por tareas, Replay inmersivo, paleta de cartas y Academia con favoritos y progreso sincronizados.
+- Escalas rápidas, historial de bienestar, agenda por bloques, duplicación y búsqueda global.

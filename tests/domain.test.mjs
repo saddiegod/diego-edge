@@ -216,3 +216,26 @@ test('agenda diaria conserva la repetición semanal histórica y cuenta hábitos
     { study: 25, planned: 60, logged: 25, habitDone: 1, habitPlanned: 3 })
   assert.match(readiness({}, { fatigue: 5 }), /descansar/)
 })
+
+test('buy-ins frecuentes validan centavos y respetan orden personalizado', async () => {
+  const { parseQuickPrices, quickPrices, tournamentTitle } = await import('../src/domain/tournaments.js')
+  assert.deepEqual(parseQuickPrices('1, .25, .75'), [100, 25, 75])
+  assert.deepEqual(quickPrices({ buyIns: [100, 25, 100] }), [100, 25])
+  assert.throws(() => parseQuickPrices('1, 1.00'))
+  assert.throws(() => parseQuickPrices('0'))
+  assert.equal(tournamentTitle('Classic', 25), 'Classic · $0.25')
+})
+
+test('archivar un torneo cambia su estado y conserva el dinero comprometido', async () => {
+  const { tournamentState, orderedTemplates } = await import('../src/domain/tournaments.js')
+  assert.equal(tournamentState({ completed: false }), 'pending')
+  assert.equal(tournamentState({ completed: true }), 'completed')
+  assert.equal(tournamentState({ completed: true, archived: true }), 'archived')
+  const chosen = orderedTemplates([
+    { id: 'a', payload: { title: 'A', order: 1 } },
+    { id: 'b', payload: { title: 'B', favorite: true } },
+  ], [])
+  assert.equal(chosen[0].id, 'b')
+  const model = ledger({ opening: 1000 }, [{ kind: 'tournament', payload: { day: '2026-12-03', buyIn: 25, reentries: 1, addOns: 0, completed: false, archived: true } }], [])
+  assert.equal(model.balance, 950)
+})

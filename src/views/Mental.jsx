@@ -7,7 +7,7 @@ import { Card, Empty, Icon, PageHeading } from './ui.jsx'
 
 export function Mental({ today, records, habits, settings, model, open }) {
   const [week, setWeek] = useState(0)
-  const [view, setView] = useState('week')
+  const [view, setView] = useState(settings.calendarView === 'day' ? 'day' : 'week')
   const [day, setDay] = useState(today)
   const selectedDay = addDays(today, week * 7)
   const [start] = weekOf(selectedDay)
@@ -18,8 +18,21 @@ export function Mental({ today, records, habits, settings, model, open }) {
   const notes = records.filter(({ kind }) => kind === 'journal')
   const currentHabits = activities.filter(({ payload }) => payload.habit && isScheduled(payload, today))
   const reviewed = sessions.filter(({ payload }) => payload.review && payload.endedAt)
+  const rest = [...latest].sort((a, b) => a.payload.day.localeCompare(b.payload.day)).slice(-7)
   const totals = weekTotals(selectedDay, activities, sessions)
   const legacyJournal = habits?.find(({ id }) => id === 'journal')?.note
+  function activityList(items, day) {
+    return <ul className="plain-list agenda-events">{items.map((record) => <li key={record.id}>
+      <button className="text-button schedule-title" onClick={() => open('activity', { existing: record })}>{record.payload.title}</button>
+      <span>{record.payload.time && record.payload.time + ' · '}{categoryLabel(categoryKey(record.payload))} · {minutesLabel(record.payload.planned)}</span>
+      <div className="agenda-actions">
+        {record.payload.category !== 'poker' && <button className="text-button" onClick={() => open('activity', { existing: record, activityDay: day })}>
+          {record.payload.completed?.[day] != null ? 'Realizado · ' + minutesLabel(record.payload.completed[day]) : 'Registrar tiempo'}
+        </button>}
+        <button className="text-button" onClick={() => open('activity', { prefill: { ...record.payload, day: addDays(day, 1), completed: {} } })}>Duplicar</button>
+      </div>
+    </li>)}</ul>
+  }
   return <>
     <PageHeading title="Mental" subtitle="Organiza tu semana y registra cómo llegas a cada sesión." />
     <div className="dashboard-grid">
@@ -39,14 +52,19 @@ export function Mental({ today, records, habits, settings, model, open }) {
             const items = activities.filter(({ payload }) => isScheduled(payload, day))
               .sort((a, b) => (a.payload.time || '99:99').localeCompare(b.payload.time || '99:99'))
             return <section className={day === today ? 'week-day current-day' : 'week-day'} key={day} aria-label={dayLabel(day)}>
-              <h3>{dayLabel(day)}</h3>
-              {items.length ? <ul className="plain-list">{items.map((record) => <li key={record.id}>
-                <button className="text-button schedule-title" onClick={() => open('activity', { existing: record })}>{record.payload.title}</button>
-                <span>{record.payload.time && record.payload.time + ' · '}{categoryLabel(categoryKey(record.payload))} · {minutesLabel(record.payload.planned)}</span>
-                {record.payload.category !== 'poker' && <button className="text-button" onClick={() => open('activity', { existing: record, activityDay: day })}>
-                  {record.payload.completed?.[day] != null ? 'Realizado · ' + minutesLabel(record.payload.completed[day]) : 'Registrar tiempo'}
-                </button>}
-              </li>)}</ul> : <p className="muted">Sin plan</p>}
+              <header className="day-heading"><h3>{dayLabel(day)}</h3>
+                <button className="icon-button" aria-label={'Añadir actividad ' + dayLabel(day)} onClick={() => open('activity', { day })}><Icon name="plus" size={16} /></button>
+              </header>
+              {[['Mañana', '00:00', '12:00', '08:00'], ['Tarde', '12:00', '18:00', '14:00'], ['Noche', '18:00', '24:00', '19:00']].map(([label, start, end, time]) => {
+                const block = items.filter(({ payload }) => payload.time && payload.time >= start && payload.time < end)
+                return <div className="agenda-block" key={label}>
+                  <button className="text-button" aria-label={'Añadir en ' + label.toLowerCase() + ' · ' + dayLabel(day)}
+                    onClick={() => open('activity', { day, time })}>{label}</button>
+                  {block.length > 0 && activityList(block, day)}
+                </div>
+              })}
+              {items.some(({ payload }) => !payload.time) && <div className="agenda-block"><small>Sin horario</small>
+                {activityList(items.filter(({ payload }) => !payload.time), day)}</div>}
             </section>
           })}
         </div>
@@ -63,6 +81,17 @@ export function Mental({ today, records, habits, settings, model, open }) {
             <span><strong>{record.payload.day}{record.payload.sleep != null && ' · ' + record.payload.sleep + ' h de sueño'}</strong>
               <span>{readiness(record.payload.flags, record.payload)}</span></span><Icon name="arrow" size={16} />
           </button></li>)}</ul> : <Empty>Registra sueño, concentración y señales de riesgo.</Empty>}
+      </Card>
+      <Card title="Historial de bienestar" icon="chart">
+        {rest.length ? <ul className="rest-history">{rest.map(({ id, payload }) => <li key={id}>
+          <time dateTime={payload.day}>{dayLabel(payload.day)}</time>
+          <span>{payload.sleep != null ? payload.sleep + ' h de sueño' : 'Sueño sin registrar'}</span>
+          <span>{payload.fatigue == null ? 'Cansancio sin registrar' : 'Cansancio ' + payload.fatigue + '/5'}</span>
+        </li>)}</ul> : <Empty>El historial empieza con tu primer registro.</Empty>}
+        {reviewed.length > 0 && <div className="distribution wellbeing-bars"><strong>Disciplina reciente</strong>
+          {reviewed.filter(({ payload }) => payload.review.discipline != null).slice(0, 6).map(({ id, payload }) =>
+            <div key={id}><small>{dayLabel(payload.day)}</small><meter max={5} value={payload.review.discipline} aria-label={'Disciplina ' + payload.day} /><strong>{payload.review.discipline}</strong></div>)}
+        </div>}
       </Card>
       <Card title="Diario" icon="note" action={<button className="text-button" onClick={() => open('journal')}>Añadir nota</button>}>
         {notes.length ? <ul className="plain-list">{notes.map((record) =>

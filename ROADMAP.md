@@ -38,3 +38,14 @@
 | Agenda e informes | Vista diaria/semanal, recurrencia, horarios, categorías propias, hábitos y resumen semanal/mensual | Exportación de informes, tendencias y agenda externa |
 
 Producción continúa en espera de verificación de respaldo y aprobación. Esta versión no incluye el juego virtual, un solver, captura automática, asistencia en vivo, multijugador ni monetización.
+
+## 0.3
+
+| Área | Entregado | Sigue pendiente |
+| --- | --- | --- |
+| Inicio y bankroll | Registro directo, gráfica navegable por fecha, capital guiado, movimientos, exposición, contadores y referencias | Conciliación con el respaldo real y verificación bancaria si se solicita |
+| Sesiones y torneos | Vistas internas, importes frecuentes, plantillas, cola de cierre, archivado y estadísticas agrupadas | Importación masiva de torneos y comparaciones avanzadas |
+| Laboratorio | Herramientas aisladas, espacio de Replay inmersivo, selectores de cartas y lecciones con progreso sincronizado | Equity multiway, reglas excepcionales de sala y sincronización de marcas independientes |
+| Bienestar y agenda | Escalas de un toque, historial, bloques diarios, duplicación y preferencias | Calendario semanal con arrastre, exportación, recordatorios remotos y verificación en iPhone físico |
+
+Producción sigue sujeta a la verificación y aprobación del corte.

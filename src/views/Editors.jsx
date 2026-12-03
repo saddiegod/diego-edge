@@ -1,3 +1,6 @@
+import { VisualCard } from './VisualCards.jsx'
+import { TournamentFields } from './TournamentFields.jsx'
+import { GAMES, parseQuickPrices, quickPrices, tournamentTitle } from '../domain/tournaments.js'
 import { HandBuilder } from './HandBuilder.jsx'
 import { validateDraft } from '../domain/handReplay.js'
 import { useRef, useState } from 'react'
@@ -11,10 +14,6 @@ const labels = {
   session: 'Sesión', journal: 'Nota del diario', activity: 'Actividad', checkin: 'Estado antes de jugar', hand: 'Mano',
 }
 const platformChoices = ['GGPoker', 'WPT Global']
-const gameChoices = ["No Limit Hold’em", 'Pot Limit Omaha', 'Omaha de cinco cartas', 'Short Deck']
-const formatChoices = ['Classic', 'Bounty Hunters', 'Progressive Knockout', 'Mystery Bounty',
-  'Mystery Battle Royale', 'Spin & Gold', 'Satellite', 'Freezeout']
-const speedChoices = ['Regular', 'Turbo', 'Hyper Turbo']
 const widgetLabels = { bankroll: 'Bankroll', performance: 'Rendimiento de torneos', time: 'Tiempo semanal', today: 'Hoy', readiness: 'Antes de jugar' }
 const documentText = (value) => String(value ?? '').trim()
 const valueOf = (form, name) => documentText(form.get(name))
@@ -101,72 +100,31 @@ function ListField({ label, name, choices, defaultValue, required }) {
     <datalist id={'field-' + name}>{choices.map((choice) => <option key={choice} value={choice} />)}</datalist></>
 }
 
-function TournamentFields({ item, today, sessionRows, templateRows, templateOnly, finishing, previous }) {
-  const [selected, setSelected] = useState('')
-  const selectedTemplate = templateRows.find(({ id }) => id === selected)?.payload
-  const defaults = selectedTemplate ? { ...item, ...selectedTemplate } : {
-    platform: previous?.platform, game: previous?.game, format: previous?.format, speed: previous?.speed, ...item,
-  }
-  const [completed, setCompleted] = useState(Boolean(item.completed || finishing))
-  return <>
-    {!templateOnly && !item.title && templateRows.length > 0 && <Field label="Plantilla">
-      <select value={selected} onChange={(event) => setSelected(event.target.value)}>
-        <option value="">Registro nuevo</option>
-        {templateRows.map(({ id, payload }) => <option value={id} key={id}>{payload.title}</option>)}
-      </select>
-    </Field>}
-    <div className="form-grid" key={selected}>
-      <TextField label="Nombre" name="title" defaultValue={defaults.title} placeholder="Mini Heater" maxLength="120" required />
-      {!templateOnly && <TextField label="Fecha" name="day" type="date" defaultValue={item.day ?? today} required />}
-      <ListField label="Plataforma" name="platform" choices={platformChoices} defaultValue={defaults.platform ?? 'GGPoker'} required />
-      <ListField label="Modalidad" name="game" choices={gameChoices} defaultValue={defaults.game ?? gameChoices[0]} required />
-      <ListField label="Formato" name="format" choices={formatChoices} defaultValue={defaults.format ?? 'Classic'} required />
-      <ListField label="Velocidad" name="speed" choices={speedChoices} defaultValue={defaults.speed ?? 'Regular'} />
-      <MoneyField label="Buy-in por entrada con comisión (USD)" name="buyIn" defaultValue={dollarsInput(defaults.buyIn)} required />
-      <MoneyField label="Comisión incluida por entrada (USD)" name="rake" defaultValue={dollarsInput(defaults.rake)} />
-    </div>
-    {!templateOnly && <>
-      <div className="form-grid">
-        <TextField label="Reentradas" name="reentries" type="number" min="0" max="200" defaultValue={item.reentries ?? 0} />
-        <MoneyField label="Add-ons en total (USD)" name="addOns" defaultValue={dollarsInput(item.addOns)} />
-        <TextField label="Participantes" name="fieldSize" type="number" min="1" max="1000000" defaultValue={item.fieldSize ?? ''} />
-        <TextField label="Duración (min)" name="duration" type="number" min="1" max="10080" defaultValue={item.duration ?? ''} />
-        <Field label="Sesión"><select name="sessionId" defaultValue={item.sessionId ?? ''}>
-          <option value="">Sin asociar</option>
-          {sessionRows.map(({ id, payload }) => <option value={id} key={id}>{dateTimeAt(payload.startedAt).replace('T', ' · ')}{payload.note ? ' · ' + payload.note.slice(0, 32) : ''}</option>)}
-        </select></Field>
-      </div>
-      <label className="check"><input name="completed" type="checkbox" checked={completed} onChange={(event) => setCompleted(event.target.checked)} />Resultado registrado</label>
-      {completed && <div className="form-grid">
-        <Field label="Mesa final"><select name="finalTable" defaultValue={item.finalTable == null ? '' : String(item.finalTable)}>
-          <option value="">Sin confirmar</option><option value="true">Sí</option><option value="false">No</option>
-        </select></Field>
-        <TextField label="Posición final" name="place" type="number" min="1" max="1000000" defaultValue={item.place ?? ''} />
-        <MoneyField label="Premio ordinario (USD)" name="prize" defaultValue={dollarsInput(item.prize)} />
-        <MoneyField label="Bounties (USD)" name="bounty" defaultValue={dollarsInput(item.bounty)} />
-        <MoneyField label="Otros premios (USD)" name="otherPrizes" defaultValue={dollarsInput(item.otherPrizes)} />
-      </div>}
-      <Field label="Notas"><textarea name="note" maxLength="4000" defaultValue={item.note} /></Field>
-    </>}
-  </>
-}
-
-function collectTournament(form, templateOnly) {
-  const buyIn = centsFrom(valueOf(form, 'buyIn'))
-  const rake = centsFrom(valueOf(form, 'rake'), { optional: true })
+function collectTournament(form, item, templateOnly, finishing) {
+  const has = (name) => form.has(name)
+  const buyIn = has('buyIn') ? centsFrom(valueOf(form, 'buyIn')) : item.buyIn
+  const rake = has('rake') ? centsFrom(valueOf(form, 'rake'), { optional: true }) : item.rake
   if (rake != null && rake > buyIn) throw new Error('La comisión incluida no puede superar el buy-in.')
-  const template = Object.fromEntries(['title', 'platform', 'game', 'format', 'speed'].map((key) => [key, valueOf(form, key)]))
-  if (!template.title || !template.platform || !template.game || !template.format) throw new Error('Completa nombre, plataforma, modalidad y formato.')
-  if (templateOnly) return { ...template, buyIn, rake }
-  const completed = form.has('completed')
+  const template = Object.fromEntries(['title', 'platform', 'game', 'format', 'speed'].map((key) => [key, has(key) ? valueOf(form, key) : item[key]]))
+  if (!template.platform || !template.game || !template.format) throw new Error('Completa plataforma, modalidad y formato.')
+  template.title ||= tournamentTitle(template.format, buyIn)
+  if (templateOnly) return { ...item, ...template, buyIn, rake, favorite: has('favorite'), order: optionalWhole(form, 'order', 1, 9999) }
+  const completed = has('completed')
   const fieldSize = optionalWhole(form, 'fieldSize', 1, 1000000)
+  const templateId = has('templateId') ? valueOf(form, 'templateId') || null : item.templateId ?? null
   return {
-    ...template, buyIn, rake, completed, fieldSize, finalTable: completed && valueOf(form, 'finalTable') ? valueOf(form, 'finalTable') === 'true' : null, day: requireDay(valueOf(form, 'day')),
-    reentries: optionalWhole(form, 'reentries', 0, 200) ?? 0, addOns: amountOf(form, 'addOns'),
+    ...item, ...template, buyIn, rake, completed, fieldSize, templateId,
+    templateUsedAt: templateId !== item.templateId && templateId ? new Date().toISOString() : item.templateUsedAt ?? null,
+    archived: finishing ? Boolean(item.archived) : has('archived'),
+    finalTable: completed && valueOf(form, 'finalTable') ? valueOf(form, 'finalTable') === 'true' : null,
+    day: has('day') ? requireDay(valueOf(form, 'day')) : item.day,
+    reentries: optionalWhole(form, 'reentries', 0, 200) ?? 0, addOns: has('addOns') ? amountOf(form, 'addOns') : item.addOns,
     place: completed ? optionalWhole(form, 'place', 1, fieldSize ?? 1000000) : null,
     prize: completed ? amountOf(form, 'prize') : null, bounty: completed ? amountOf(form, 'bounty') : null,
     otherPrizes: completed ? amountOf(form, 'otherPrizes') : null,
-    duration: optionalWhole(form, 'duration', 1, 10080), sessionId: valueOf(form, 'sessionId') || null, note: valueOf(form, 'note'),
+    duration: has('duration') ? optionalWhole(form, 'duration', 1, 10080) : item.duration,
+    sessionId: has('sessionId') ? valueOf(form, 'sessionId') || null : item.sessionId,
+    note: valueOf(form, 'note'),
   }
 }
 
@@ -191,6 +149,21 @@ function PreferenceFields({ item }) {
       <TextField name="pauseUntil" label="Pausa voluntaria hasta (día inclusive)" type="date" defaultValue={item.pauseUntil ?? ''} />
       <TextField name="accent" label="Color de acento" type="color" defaultValue={item.accent ?? '#b3adff'} />
     </div>
+    <details className="disclosure"><summary>Registro y calendario</summary>
+      <div className="form-grid">
+        <TextField name="buyIns" label="Buy-ins frecuentes (USD, separados por comas)" defaultValue={quickPrices(item).map(dollarsInput).join(', ')} />
+        <TextField name="defaultPlatform" label="Plataforma predeterminada" maxLength="100" defaultValue={item.defaultPlatform ?? ''} placeholder="Usar la última" />
+        <Field label="Modalidad predeterminada"><select name="defaultGame" defaultValue={item.defaultGame ?? ''}>
+          <option value="">Usar la última</option>{GAMES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select></Field>
+        <Field label="Vista inicial de agenda"><select name="calendarView" defaultValue={item.calendarView ?? 'week'}>
+          <option value="week">Semana</option><option value="day">Día</option>
+        </select></Field>
+        <Field label="Tamaño de texto"><select name="textSize" defaultValue={item.textSize ?? 'normal'}>
+          <option value="normal">Normal</option><option value="large">Grande</option>
+        </select></Field>
+      </div>
+    </details>
     <p className="muted">El capital inicial es el saldo antes de los movimientos y resultados activos del historial.</p>
     <fieldset><legend>Tarjetas de Inicio</legend>
       {order.map((key, index) => <div className="widget-order" key={key}>
@@ -203,43 +176,69 @@ function PreferenceFields({ item }) {
   </>
 }
 
+function Scale({ label, name, value, update }) {
+  return <fieldset className="selection-field"><legend>{label}</legend>
+    <div className="choices scale-options">
+      {[1, 2, 3, 4, 5].map((step) => <button type="button" key={step} aria-pressed={value === step}
+        aria-label={label + ' ' + step + ' de 5'} onClick={() => update(value === step ? null : step)}>{step}</button>)}
+    </div>
+    <input type="hidden" name={name} value={value ?? ''} />
+  </fieldset>
+}
+
 function CheckinFields({ item }) {
   const [flags, setFlags] = useState(item.flags ?? {})
+  const [fatigue, setFatigue] = useState(item.fatigue)
+  const [focus, setFocus] = useState(item.focus)
+  const [stress, setStress] = useState(item.stress)
+  const [impulsivity, setImpulsivity] = useState(item.impulsivity)
+  const [sleep, setSleep] = useState(item.sleep ?? '')
+  const [emotion, setEmotion] = useState(item.emotion ?? '')
+  const [available, setAvailable] = useState(item.available ?? '')
+  const emotions = ['En calma', 'Con energía', 'Distraído', 'Frustrado', 'Ansioso']
   return <>
-    <div className="form-grid">
-      <TextField label="Horas de sueño" name="sleep" type="number" min="0" max="24" step=".25" defaultValue={item.sleep ?? ''} />
-      <TextField label="Calidad del sueño (1–5)" name="quality" type="number" min="1" max="5" defaultValue={item.quality ?? ''} />
-      <TextField label="Concentración (1–5)" name="focus" type="number" min="1" max="5" defaultValue={item.focus ?? ''} />
-      <TextField label="Estrés (1–5)" name="stress" type="number" min="1" max="5" defaultValue={item.stress ?? ''} />
-      <TextField label="Cansancio (1–5)" name="fatigue" type="number" min="1" max="5" defaultValue={item.fatigue ?? ''} />
-      <TextField label="Impulsividad (1–5)" name="impulsivity" type="number" min="1" max="5" defaultValue={item.impulsivity ?? ''} />
-      <TextField label="Estado emocional" name="emotion" maxLength="100" defaultValue={item.emotion} />
-      <TextField label="Motivación (1–5)" name="motivation" type="number" min="1" max="5" defaultValue={item.motivation ?? ''} />
-      <TextField label="Tiempo disponible (min)" name="available" type="number" min="0" max="1440" defaultValue={item.available ?? ''} />
-    </div>
-    <fieldset><legend>¿Qué notas ahora?</legend>
+    <Scale label="Cansancio" name="fatigue" value={fatigue} update={setFatigue} />
+    <Scale label="Concentración" name="focus" value={focus} update={setFocus} />
+    <fieldset className="selection-field"><legend>Estado emocional</legend>
+      <div className="choices">{emotions.map((name) => <button type="button" key={name} aria-pressed={emotion === name}
+        onClick={() => setEmotion(emotion === name ? '' : name)}>{name}</button>)}</div>
+      <TextField label="Describir en tus palabras (opcional)" name="emotion" maxLength="100" value={emotion} onChange={(event) => setEmotion(event.target.value)} />
+    </fieldset>
+    <fieldset className="selection-field"><legend>Sueño</legend>
+      <div className="choices">{[5, 6, 7, 8, 9].map((hours) => <button type="button" key={hours} aria-pressed={Number(sleep) === hours}
+        onClick={() => setSleep(String(hours))}>{hours} h</button>)}</div>
+      <TextField label="Horas de sueño" name="sleep" type="number" min="0" max="24" step=".25" value={sleep} onChange={(event) => setSleep(event.target.value)} />
+    </fieldset>
+    <fieldset><legend>Señales a tener en cuenta</legend>
       {Object.entries(checkinSignals).map(([key, label]) => <label className="check" key={key}>
-        <input name={key} type="checkbox" checked={Boolean(flags[key])} onChange={(e) => setFlags({ ...flags, [key]: e.target.checked })} />{label}
+        <input name={key} type="checkbox" checked={Boolean(flags[key])} onChange={(event) => setFlags({ ...flags, [key]: event.target.checked })} />{label}
       </label>)}
     </fieldset>
-    <Field label="Cómo te sientes"><textarea name="note" maxLength="4000" defaultValue={item.note} /></Field>
-    {Object.values(flags).some(Boolean) && <p className="attention" role="status">{readiness(flags)}</p>}
+    <details className="disclosure"><summary>Más detalles y notas</summary>
+      <Scale label="Estrés" name="stress" value={stress} update={setStress} />
+      <Scale label="Impulsividad" name="impulsivity" value={impulsivity} update={setImpulsivity} />
+      <div className="form-grid">
+        <TextField label="Calidad del sueño (1–5)" name="quality" type="number" min="1" max="5" defaultValue={item.quality ?? ''} />
+        <TextField label="Motivación (1–5)" name="motivation" type="number" min="1" max="5" defaultValue={item.motivation ?? ''} />
+        <TextField label="Tiempo disponible (min)" name="available" type="number" min="0" max="1440" value={available} onChange={(event) => setAvailable(event.target.value)} />
+      </div>
+      <Field label="Notas"><textarea name="note" maxLength="4000" defaultValue={item.note} /></Field>
+    </details>
+    {(fatigue != null || impulsivity != null || Object.values(flags).some(Boolean) || available !== '') &&
+      <p className="attention" role="status">{readiness(flags, { fatigue, impulsivity, available: available === '' ? null : Number(available) })}</p>}
   </>
 }
 
-const ranks = '23456789TJQKA'.split('')
-const suits = { c: '♣', d: '♦', h: '♥', s: '♠' }
-const cards = ranks.flatMap((rank) => Object.entries(suits).map(([suit, symbol]) => [rank + suit, rank + symbol]))
-
 function HandFields({ item, sessionRows, tournamentRows }) {
+  const [known, setKnown] = useState(item.cards ?? ['', ''])
   return <>
+    <div className="form-grid hand-quick-cards">
+      {[0, 1].map((index) => <VisualCard key={index} label={'Carta ' + (index + 1)} name={'card' + index}
+        card={known[index] ?? ''} update={(next) => setKnown(index === 0 ? [next, known[1] ?? ''] : [known[0] ?? '', next])} />)}
+    </div>
+    <Field label="Motivo de revisión"><textarea name="note" maxLength="4000" defaultValue={item.note} /></Field>
+    <details className="disclosure"><summary>Contexto y seguimiento</summary>
     <div className="form-grid">
-      {[0, 1].map((index) => <Field label={'Carta ' + (index + 1)} key={index}>
-        <select name={'card' + index} defaultValue={item.cards?.[index] ?? ''}>
-          <option value="">Desconocida</option>
-          {cards.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
-      </Field>)}
       <ListField label="Posición" name="position" choices={['UTG', 'MP', 'HJ', 'CO', 'BTN', 'SB', 'BB']} defaultValue={item.position} />
       <TextField label="Stack efectivo (BB)" name="stack" type="number" min="0" max="10000" step=".01" defaultValue={item.stack ?? ''} />
       <Field label="Calle"><select name="street" defaultValue={item.street ?? 'Preflop'}>{['Preflop', 'Flop', 'Turn', 'River'].map((street) => <option key={street}>{street}</option>)}</select></Field>
@@ -259,15 +258,17 @@ function HandFields({ item, sessionRows, tournamentRows }) {
     <Field label="Evaluación"><select name="assessment" defaultValue={item.assessment ?? ''}>
       <option value="">Sin clasificar</option><option value="error">Error confirmado</option><option value="discuss">Decisión discutible</option><option value="unknown">Información insuficiente</option>
     </select></Field>
-    <Field label="Motivo de revisión"><textarea name="note" maxLength="4000" defaultValue={item.note} /></Field>
     <label className="check"><input name="reviewed" type="checkbox" defaultChecked={item.reviewed} />Marcar como revisada</label>
+    </details>
   </>
 }
 
 const collectors = {
-  settings(form) {
+  settings(form, item) {
     const hours = valueOf(form, 'hours')
-    return { opening: centsFrom(valueOf(form, 'opening'), { optional: true }),
+    return { ...item, buyIns: parseQuickPrices(valueOf(form, 'buyIns')), defaultPlatform: valueOf(form, 'defaultPlatform') || null,
+      defaultGame: valueOf(form, 'defaultGame') || null, calendarView: valueOf(form, 'calendarView'), textSize: valueOf(form, 'textSize'),
+      opening: centsFrom(valueOf(form, 'opening'), { optional: true }),
       reserve: amountOf(form, 'reserve'), pauseUntil: valueOf(form, 'pauseUntil') ? requireDay(valueOf(form, 'pauseUntil')) : null, moneyLimit: centsFrom(valueOf(form, 'moneyLimit'), { optional: true }), limit: hours ? Number(hours) * 60 : null,
       accent: valueOf(form, 'accent'), widgets: csvText(form, 'widgets') }
   },
@@ -277,8 +278,6 @@ const collectors = {
     if (!Object.hasOwn(TRANSACTIONS, type) || amount <= 0) throw new Error('El monto debe ser mayor que cero.')
     return { type, amount, day: requireDay(valueOf(form, 'day')), platform: valueOf(form, 'platform'), note: valueOf(form, 'note') }
   },
-  tournament: (form) => collectTournament(form, false),
-  template: (form) => collectTournament(form, true),
   session: collectSession,
   journal(form) {
     const note = valueOf(form, 'note')
@@ -316,7 +315,7 @@ const collectors = {
   },
 }
 
-export function Editor({ kind, context, today, records, close, save }) {
+export function Editor({ kind, context, today, records, close, save, settings, active, minimize }) {
   const [error, setError] = useState('')
   const [working, setWorking] = useState(false)
   const [detail, setDetail] = useState(context.existing?.payload.detail ?? context.prefill?.detail)
@@ -336,7 +335,11 @@ export function Editor({ kind, context, today, records, close, save }) {
     setError('')
     try {
       const form = new FormData(event.currentTarget)
-      const payload = collectors[kind](form, kind === 'hand' && detail ? { ...item, detail } : item)
+      const payload = kind === 'tournament' || kind === 'template'
+        ? collectTournament(form, item, kind === 'template', context.finishing)
+        : kind === 'settings' && context.capitalOnly
+          ? { ...item, opening: centsFrom(valueOf(form, 'opening')) }
+          : collectors[kind](form, kind === 'hand' && detail ? { ...item, detail } : item)
       if (kind === 'hand') {
         if (!existing) payload.day = today
         if (payload.reviewed && !item.reviewed) payload.reviewedDay = today
@@ -348,7 +351,7 @@ export function Editor({ kind, context, today, records, close, save }) {
         payload.cards = detail.players[detail.hero].cards
       }
       await save(kind, payload, existing)
-      close()
+      close(true, event.nativeEvent.submitter?.value === 'next')
     } catch (failure) {
       setError(failure.message || 'No se pudo guardar.')
       setWorking(false)
@@ -356,11 +359,14 @@ export function Editor({ kind, context, today, records, close, save }) {
     }
   }
 
-  return <Dialog title={context.activityDay ? 'Registrar tiempo realizado' : labels[kind]} close={() => { if (!locked.current) close() }}>
+  return <Dialog active={active} title={context.capitalOnly ? 'Establecer capital inicial' : context.finishing ? 'Completar resultado' : context.activityDay ? 'Registrar tiempo realizado' : labels[kind]} close={() => { if (!locked.current) minimize() }}>
     <form onSubmit={submit} className="editor">
-      {['tournament', 'template'].includes(kind) && <TournamentFields {...fieldProps} sessionRows={sessionRows} templateRows={templateRows} templateOnly={kind === 'template'} finishing={context.finishing} previous={!existing && kind === 'tournament' ? tournamentRows[0]?.payload : null} />}
+      {['tournament', 'template'].includes(kind) && <TournamentFields {...fieldProps} sessionRows={sessionRows} templateRows={templateRows} templateOnly={kind === 'template'} finishing={context.finishing} previous={!existing && kind === 'tournament' ? tournamentRows[0]?.payload : null} {...{ settings, tournamentRows }} editing={Boolean(existing)} />}
       {kind === 'session' && <SessionFields {...fieldProps} reviewing={context.reviewing} />}
-      {kind === 'settings' && <PreferenceFields item={item} />}
+      {kind === 'settings' && (context.capitalOnly ? <>
+        <p className="muted">Indica cuánto tenías antes de los movimientos y resultados que ya registraste.</p>
+        <MoneyField autoFocus required label="Capital inicial (USD)" name="opening" defaultValue={dollarsInput(item.opening)} />
+      </> : <PreferenceFields item={item} />)}
       {kind === 'transaction' && <>
         <div className="form-grid">
           <Field label="Tipo"><select name="type" defaultValue={item.type ?? context.type}><Options values={TRANSACTIONS} /></select></Field>
@@ -391,9 +397,9 @@ export function Editor({ kind, context, today, records, close, save }) {
           <TextField label="Minutos planificados" name="planned" type="number" required min="1" max="1440" defaultValue={item.planned} />
         </div>
         <div className="form-grid">
-          <TextField label="Hora de inicio (opcional)" name="activityTime" type="time" defaultValue={item.time ?? ''} />
+          <TextField label="Hora de inicio (opcional)" name="activityTime" type="time" defaultValue={item.time ?? context.time ?? ''} />
           <TextField label="Categoría propia (elige Otra actividad)" name="customCategory" maxLength="45" defaultValue={item.customCategory ?? ''} />
-          <Field label="Repetición"><select name="repeat" defaultValue={item.repeat === true ? 'weekly' : item.repeat || ''}>
+          <Field label="Repetición"><select name="repeat" defaultValue={item.repeat === true ? 'weekly' : item.repeat || (context.habit ? 'daily' : '')}>
             <option value="">Una vez</option><option value="daily">Diaria</option><option value="weekly">Semanal</option>
           </select></Field>
         </div>
@@ -406,8 +412,17 @@ export function Editor({ kind, context, today, records, close, save }) {
         </details>
       </>}
       {error && <p className="error" role="alert">{error}</p>}
-      <footer className="dialog-actions"><button type="button" onClick={close} disabled={working}>Cancelar</button>
-        <button className="primary" type="submit" disabled={working}>{working ? 'Guardando…' : 'Guardar'}</button></footer>
+      <footer className="dialog-actions">
+        {kind === 'template' && existing && <button type="button" disabled={working} onClick={async () => {
+          if (locked.current || !window.confirm('¿Quitar esta plantilla de tus accesos?')) return
+          locked.current = true
+          setWorking(true)
+          try { await save(kind, { ...item, voided: true }, existing); close(true) }
+          catch (failure) { setError(failure.message || 'No se pudo quitar la plantilla.'); locked.current = false; setWorking(false) }
+        }}>Quitar plantilla</button>}
+        <button type="button" onClick={() => close(false)} disabled={working}>Cancelar</button>
+        <button className="primary" type="submit" disabled={working}>{working ? 'Guardando…' : 'Guardar'}</button>
+        {context.finishing && <button type="submit" value="next" disabled={working}>Guardar y abrir siguiente</button>}</footer>
     </form>
   </Dialog>
 }

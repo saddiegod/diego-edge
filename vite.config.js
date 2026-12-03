@@ -16,8 +16,8 @@ export default defineConfig(({ mode }) => {
         includeAssets: ['apple-touch-icon.png'],
         manifest: {
           id: '/',
-          name: 'Diego',
-          short_name: 'Diego',
+          name: 'diego.',
+          short_name: 'diego.',
           lang: 'es-MX',
           description: 'Bankroll, sesiones y planificación personal',
           theme_color: '#101114',

@@ -1,3 +1,4 @@
+import { orderedTemplates, tournamentState } from '../domain/tournaments.js'
 import { useEffect, useState } from 'react'
 import { addDays, dateTimeAt, dayLabel, mergedTime, minutesLabel, validDay } from '../domain/dates.js'
 import { coveredProfit, dollarsInput, financialClass, legacyDay, placementShare, summarizeTournamentResults, tournamentStats, tournamentTotals, usd } from '../domain/finance.js'
@@ -76,7 +77,7 @@ function TournamentCalendar({ month, update, data }) {
   </details>
 }
 
-function TournamentList({ tournaments, templates, today, selectedSession, open }) {
+function TournamentList({ tournaments, templates, today, selectedSession, open, mode }) {
   const [platform, setPlatform] = useState('')
   const [modus, setModus] = useState('')
   const [format, setFormat] = useState('')
@@ -86,12 +87,14 @@ function TournamentList({ tournaments, templates, today, selectedSession, open }
   const [through, setThrough] = useState('')
   const [buyIn, setBuyIn] = useState('')
   const [maxField, setMaxField] = useState('')
+  const [status, setStatus] = useState('active')
   const [month, setMonth] = useState(today.slice(0, 7))
   const states = [
     ['Plataforma', 'platform', platform, setPlatform], ['Modalidad', 'game', modus, setModus],
     ['Formato', 'format', format, setFormat], ['Velocidad', 'speed', speed, setSpeed],
   ]
-  const matches = tournaments.filter(({ payload }) => (!platform || payload.platform === platform) &&
+  const matches = tournaments.filter(({ payload }) => (mode === 'stats' ||
+    (status === 'all' || (status === 'active' ? tournamentState(payload) !== 'archived' : tournamentState(payload) === status))) && (!platform || payload.platform === platform) &&
     (!modus || payload.game === modus) && (!format || payload.format === format) && (!speed || payload.speed === speed) &&
     (!sessionId || payload.sessionId === sessionId) && (!from || payload.day >= from) && (!through || payload.day <= through) &&
     (!buyIn || payload.buyIn === Number(buyIn)) && (!maxField || (payload.fieldSize != null && payload.fieldSize <= Number(maxField))))
@@ -102,6 +105,10 @@ function TournamentList({ tournaments, templates, today, selectedSession, open }
   const knownTables = selected.filter((row) => row.completed && row.finalTable != null).length
   return <Card title="Torneos" icon="chart" action={<button className="text-button" onClick={() => open('tournament')}>Registrar torneo</button>}>
     <details className="disclosure"><summary>Filtros y plantillas</summary>
+      {mode !== 'stats' && <Field label="Estado"><select value={status} onChange={(event) => setStatus(event.target.value)}>
+        <option value="active">Activos</option><option value="pending">Pendientes</option><option value="completed">Completados</option>
+        <option value="archived">Archivados</option><option value="all">Todos</option>
+      </select></Field>}
       <div className="form-grid">
         {states.map(([label, key, selected, setSelected]) => <Field label={label} key={key}>
           <select value={selected} onChange={(event) => setSelected(event.target.value)}>
@@ -122,11 +129,16 @@ function TournamentList({ tournaments, templates, today, selectedSession, open }
             .map(([id, day]) => <option key={id} value={id}>{day} · {id.slice(0, 6)}</option>)}
         </select></Field>
       </div>
-      <button onClick={() => open('template')}>Nueva plantilla</button>
-      {templates.length > 0 && <ul className="plain-list">{templates.map((record) =>
-        <li key={record.id}><button className="text-button" onClick={() => open('template', { existing: record })}>Editar {record.payload.title}</button></li>)}</ul>}
+      <div className="button-row">
+        <button onClick={() => {
+          setPlatform(''); setModus(''); setFormat(''); setSpeed(''); setSessionId(''); setFrom(''); setThrough(''); setBuyIn(''); setMaxField(''); setStatus('active')
+        }}>Limpiar filtros</button>
+        <button onClick={() => open('template')}>Nueva plantilla</button>
+      </div>
+      {templates.length > 0 && <ul className="plain-list">{orderedTemplates(templates, tournaments).map((record) =>
+        <li key={record.id}><button className="text-button" onClick={() => open('template', { existing: record })}>Editar {record.payload.title}{record.payload.favorite && ' · favorita'}</button></li>)}</ul>}
     </details>
-    <div className="balance-breakdown small-stats">
+    {mode === 'stats' && <><div className="balance-breakdown small-stats">
       <div><span>ROI</span><strong>{percent(stats.roi)}</strong></div>
       <div><span>ABI</span><strong>{stats.abi == null ? '—' : usd(stats.abi)}</strong></div>
       <div><span>ITM ordinario</span><strong>{percent(detailed.itm)}</strong></div>
@@ -151,39 +163,92 @@ function TournamentList({ tournaments, templates, today, selectedSession, open }
         <p className="muted">Describe la muestra registrada. El drawdown utiliza cierres por día.</p>
       </details>
       <TournamentCalendar month={month} update={setMonth} data={detailed.days} />
+      <ResultsBreakdown rows={selected} days={detailed.days} />
     </>}
-    {matches.length ? <ul className="plain-list">{matches.map((record) => {
+    </>}
+
+    {mode !== 'stats' && (matches.length ? <ul className="plain-list">{matches.map((record) => {
       const item = record.payload
       const { net, entries, cost } = tournamentTotals(item)
       const placement = placementShare(item.place, item.fieldSize)
       return <li key={record.id}><button className="record-button" onClick={() => open('tournament', { existing: record })}>
-        <span><strong>{item.title}</strong><span>{item.day} · {item.platform} · {entries} {entries === 1 ? 'entrada' : 'entradas'}
+        <span><strong>{item.title}</strong><span>{item.day} · {item.platform} · {{ pending: 'Pendiente', completed: 'Completado', archived: 'Archivado' }[tournamentState(item)]} · {entries} {entries === 1 ? 'entrada' : 'entradas'}
           {item.place && item.fieldSize ? ' · ' + item.place + '/' + item.fieldSize : ''}
           {placement != null ? ' · superó al ' + percent(placement) : ''}</span></span>
         <strong className={financialClass(net)}>{net == null ? usd(cost) + ' expuestos' : usd(net, 'exceptZero')}</strong>
-      </button>{!item.completed && <button className="text-button" onClick={() => open('tournament', { existing: record, finishing: true })}>Completar resultado</button>}</li>
-    })}</ul> : <Empty>Sin torneos para esta selección.</Empty>}
+      </button>{tournamentState(item) === 'pending' && <button className="text-button" onClick={() => open('tournament', { existing: record, finishing: true })}>Completar resultado</button>}</li>
+    })}</ul> : <Empty>Sin torneos para esta selección.</Empty>)}
   </Card>
 }
 
-export function Sessions({ records, legacy, timer, today, open, settings }) {
+function ResultsBreakdown({ rows, days }) {
+  const [group, setGroup] = useState('game')
+  const by = new Map()
+  const closed = rows.filter(({ completed }) => completed)
+  const prizes = { 'Sin premio': 0, 'Solo bounties': 0, 'Con premio ordinario': 0, 'Otros premios': 0 }
+  for (const item of closed) {
+    const key = item.prize > 0 ? 'Con premio ordinario' : item.bounty > 0 && !item.otherPrizes ? 'Solo bounties' :
+      item.otherPrizes > 0 ? 'Otros premios' : 'Sin premio'
+    prizes[key] += 1
+  }
+  for (const item of closed) {
+    const key = item[group] || 'Sin clasificar'
+    by.set(key, (by.get(key) ?? 0) + tournamentTotals(item).net)
+  }
+  const cumulative = [...days].sort(([a], [b]) => a.localeCompare(b))
+  const values = [0, ...cumulative.map(([, item]) => item.cumulative)]
+  const maximum = Math.max(...values)
+  const minimum = Math.min(...values)
+  const points = values.map((value, index) => index * 600 / (values.length - 1) + ',' + (88 - (value - minimum) * 76 / (maximum - minimum || 1))).join(' ')
+  return <div className="results-breakdown">
+    <h3>Resultado acumulado</h3>
+    <svg viewBox="0 0 600 100" role="img" aria-label="Resultado acumulado por día con torneos cerrados">
+      <polyline points={points} fill="none" stroke="var(--accent)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+    </svg>
+    <h3>Distribución de premios</h3>
+    <div className="distribution">{Object.entries(prizes).map(([label, count]) => <div key={label}><span>{label}</span>
+      <meter min="0" max={closed.length} value={count} aria-label={label} /><strong>{count}</strong></div>)}</div>
+    <Field label="Desglosar por"><select value={group} onChange={(event) => setGroup(event.target.value)}>
+      <option value="game">Modalidad</option><option value="format">Formato</option>
+    </select></Field>
+    <ul className="plain-list">{[...by].map(([key, amount]) => <li key={key} className="summary-line">
+      <span>{key}</span><strong className={financialClass(amount)}>{usd(amount, 'exceptZero')}</strong>
+    </li>)}</ul>
+  </div>
+}
+
+export function Sessions({ records, legacy, timer, today, open, settings, initialView }) {
+  const [view, setView] = useState(initialView ?? 'summary')
   const [selectedSession, setSelectedSession] = useState(null)
   const sessions = records.filter(({ kind }) => kind === 'session').sort((a, b) => b.payload.startedAt - a.payload.startedAt)
   const tournaments = records.filter(({ kind }) => kind === 'tournament').sort((a, b) => b.payload.day.localeCompare(a.payload.day))
   const hourly = coveredProfit(sessions, tournaments)
+  const pending = tournaments.filter(({ payload }) => tournamentState(payload) === 'pending')
+  const show = (next) => { setSelectedSession(null); setView(next) }
   const historic = (legacy ?? []).filter((row) => ['cash', 'tournament'].includes(row.type)).slice().reverse()
   return <>
     <PageHeading title="Sesiones" subtitle="Tiempo de juego, torneos y decisiones." />
+    <nav className="section-nav" aria-label="Vistas de Sesiones">
+      {Object.entries({ summary: 'Resumen', sessions: 'Sesiones', tournaments: 'Torneos', stats: 'Estadísticas', pending: 'Pendientes' }).map(([key, label]) =>
+        <button key={key} aria-current={view === key ? 'page' : undefined} onClick={() => show(key)}>{label}{key === 'pending' && pending.length > 0 && ' · ' + pending.length}</button>)}
+    </nav>
     <div className="dashboard-grid">
-      <Timer timer={timer} open={open} paused={settings.pauseUntil >= today} />
+      {view === 'summary' && <><Timer timer={timer} open={open} paused={settings.pauseUntil >= today} />
       <Card title="Beneficio por hora" icon="chart">
         <strong className="metric">{hourly.perHour == null ? '—' : usd(hourly.perHour, 'exceptZero') + ' USD/h'}</strong>
         <p className="muted">Muestra de {minutesLabel(hourly.hours * 60)} en sesiones cerradas con registro económico. Incluye cash registrado y torneos vinculados con resultado confirmado.</p>
       </Card>
-      <Card title="Sesiones registradas" icon="sessions" action={<button className="text-button" onClick={() => open('session')}>Nueva sesión</button>}>
+      <Card title="Resultados pendientes" action={<button className="text-button" onClick={() => setView('pending')}>Abrir pendientes</button>}>
+        <p className="metric">{pending.length}</p>
+        {pending.length > 0 && <button className="text-button" onClick={() => open('tournament', { existing: pending[0], finishing: true })}>Completar resultado</button>}
+      </Card></>}
+      {(view === 'summary' || view === 'sessions') && <Card title="Sesiones registradas" icon="sessions" action={<button className="text-button" onClick={() => open('session')}>Nueva sesión</button>}>
         {sessions.length ? <ul className="plain-list">{sessions.map((record) => {
           const item = record.payload
           const attachedTournaments = tournaments.filter(({ payload }) => payload.sessionId === record.id)
+          const closedTournaments = attachedTournaments.filter(({ payload }) => payload.completed)
+          const knownResult = closedTournaments.length > 0 || (item.endedAt && item.cashResult != null)
+          const sessionNet = (item.endedAt ? item.cashResult ?? 0 : 0) + closedTournaments.reduce((sum, { payload }) => sum + tournamentTotals(payload).net, 0)
           const attachedHands = records.filter(({ kind, payload }) => kind === 'hand' && payload.sessionId === record.id)
           return <li key={record.id}>
             <button className="record-button" onClick={() => open('session', { existing: record })}>
@@ -195,29 +260,38 @@ export function Sessions({ records, legacy, timer, today, open, settings }) {
             </button>
             {item.endedAt && <button className="text-button" onClick={() => open('session', { existing: record, reviewing: true })}>{item.review ? 'Ver evaluación' : 'Evaluar sesión'}</button>}
             <details className="disclosure"><summary>Registros de esta sesión</summary>
+              <p className="muted">{knownResult ? 'Resultado conocido · ' + usd(sessionNet, 'exceptZero') : 'Resultado aún sin registrar'} · {attachedTournaments.length - closedTournaments.length} torneos sin cerrar</p>
               <button className="text-button" onClick={() => open('tournament', { prefill: { sessionId: record.id, day: item.day } })}>Añadir torneo a esta sesión</button>
               {attachedTournaments.map((tournament) => <button className="record-button" key={tournament.id}
                 onClick={() => open('tournament', { existing: tournament, finishing: !tournament.payload.completed })}>
                 <span>{tournament.payload.title}</span><span>{tournament.payload.completed ? usd(tournamentTotals(tournament.payload).net, 'exceptZero') : 'Completar resultado'}</span>
               </button>)}
-              {attachedTournaments.length > 0 && <button className="text-button" onClick={() => { setSelectedSession(record.id); document.getElementById('tournament-list').scrollIntoView() }}>Filtrar torneos</button>}
+              {attachedTournaments.length > 0 && <button className="text-button" onClick={() => { setSelectedSession(record.id); setView('tournaments'); window.scrollTo(0, 0) }}>Filtrar torneos</button>}
               {attachedHands.map((hand) => <button className="text-button" key={hand.id} onClick={() => open('hand', { existing: hand })}>
                 {hand.payload.cards?.filter(Boolean).join(' ') || 'Mano'} · {hand.payload.street}
               </button>)}
             </details>
           </li>
         })}</ul> : <Empty>Inicia el cronómetro o registra una sesión pasada.</Empty>}
-      </Card>
-      <div className="full-width" id="tournament-list"><TournamentList key={selectedSession ?? 'all'} {...{ tournaments, today, selectedSession, open }}
-        templates={records.filter(({ kind }) => kind === 'template')} /></div>
-      <Card className="full-width" title="Historial anterior" icon="note">
+      </Card>}
+      {view === 'pending' && <Card title="Completar resultados" className="full-width">
+        {pending.length ? <ul className="plain-list">{pending.map((record) => <li key={record.id}>
+          <button className="record-button" onClick={() => open('tournament', { existing: record, finishing: true })}>
+            <span><strong>{record.payload.title}</strong><span>{record.payload.day} · {record.payload.platform}</span></span>
+            <span>{usd(record.payload.buyIn)} · Completar</span>
+          </button>
+        </li>)}</ul> : <Empty>No quedan resultados pendientes.</Empty>}
+      </Card>}
+      {(view === 'tournaments' || view === 'stats') && <div className="full-width" id="tournament-list"><TournamentList mode={view} key={selectedSession ?? 'all'} {...{ tournaments, today, selectedSession, open }}
+        templates={records.filter(({ kind }) => kind === 'template')} /></div>}
+      {view === 'sessions' && <Card className="full-width" title="Historial anterior" icon="note">
         {historic.length ? <details className="disclosure"><summary>Ver {historic.length} registros de póker</summary>
           <ul className="plain-list">{historic.map((row) => <li key={row.id}>
             <strong>{row.type === 'cash' ? 'Cash' : 'Torneo'} · {legacyDay(row) ?? row.date}</strong>
             <span>{row.note || 'Sin nota'}{row.archived ? ' · Archivado' : ''} · {usd(Math.round(Number(row.amount) * 100), 'exceptZero')}</span>
           </li>)}</ul>
         </details> : <Empty>{legacy == null ? 'Historial anterior pendiente de cargar.' : 'Sin registros anteriores de póker.'}</Empty>}
-      </Card>
+      </Card>}
     </div>
   </>
 }

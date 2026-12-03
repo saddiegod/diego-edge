@@ -43,3 +43,13 @@ Inicio filtra el historial por 7, 30 o 90 días, año natural y periodo completo
 Laboratorio es para después de jugar. Incluye Replay local, una reconstrucción NLHE de hasta nueve jugadores, biblioteca y Academia. Las cartas desconocidas permanecen vacías. El reproductor recupera su posición al volver a seleccionar el archivo en el mismo dispositivo. La base sincroniza manos y sus referencias, mientras que el video, las marcas sin mano, el último punto visto y los recordatorios de estudio se quedan en el dispositivo.
 
 La versión 0.2 usa el mismo esquema y flujo de guardado que el Preview anterior. Conserva la URL, la clave publicable y la configuración de entorno que ya configuraste. El [procedimiento de Preview](STAGING.md) sigue siendo el punto de partida si cambias de proyecto de pruebas.
+
+## diego. 0.3
+
+- **Nuevo torneo** en Inicio abre el panel rápido. Elige el buy-in y pulsa **Guardar**. Si dejas el nombre vacío, se forma con el formato y el importe. Fecha, comisión, plataforma, reentradas y otros campos están en **Detalles opcionales**.
+- Personaliza los importes y su orden en **Configuración → Editar preferencias → Registro y calendario**. Desde **Sesiones → Torneos → Filtros y plantillas** puedes crear, editar, ordenar y quitar plantillas.
+- **Sesiones → Pendientes** abre un formulario corto de cierre. **Sin cobro** pone en cero el premio ordinario. **Guardar y abrir siguiente** avanza sin volver a la lista.
+- En escritorio, **Ctrl/Cmd+K** abre el buscador. En móvil también está en la barra superior. Cerrar un formulario con la X deja un borrador que puedes retomar en la misma pestaña. **Cancelar** descarta explícitamente.
+- Laboratorio separa Replay, Biblioteca, Calculadoras, Academia y Entrenamiento. Los favoritos y revisiones de lecciones usan las preferencias sincronizadas. Los recordatorios de repaso permanecen locales.
+
+El Preview reusa las tablas, migraciones y variables de entorno de la versión anterior.

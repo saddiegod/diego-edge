@@ -8,6 +8,7 @@ const shapes = {
   settings: <><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="var(--surface)"/><circle cx="15" cy="17" r="2.5" fill="var(--surface)"/></>,
   plus: <path d="M12 5v14M5 12h14"/>,
   arrow: <path d="M5 12h14m-6-6 6 6-6 6"/>,
+  search: <><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></>,
   close: <path d="m6 6 12 12M18 6 6 18"/>,
   wallet: <><path d="M20 8V5a1 1 0 0 0-1-1H6a3 3 0 0 0-3 3v11a2 2 0 0 0 2 2h15V8H6a3 3 0 0 1-3-2"/><path d="M20 11h-5a3 3 0 0 0 0 6h5m-5-3h.01"/></>,
   time: <><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></>,
@@ -24,7 +25,7 @@ export function Icon({ name, size = 20 }) {
 }
 
 export function Brand() {
-  return <div className="brand"><img src="/icon-192.png" alt="" width="38" height="38" />Diego</div>
+  return <div className="brand"><img src="/icon-192.png" alt="" width="38" height="38" /><span>diego<span className="brand-period">.</span></span></div>
 }
 
 export function PageHeading({ title, subtitle, children }) {
@@ -63,16 +64,17 @@ export function Options({ values }) {
   return Object.entries(values).map(([key, label]) => <option value={key} key={key}>{label}</option>)
 }
 
-export function Dialog({ title, close, children }) {
+export function Dialog({ title, close, children, active = true }) {
   const ref = useRef(null)
+  const label = useId()
   useEffect(() => {
     const element = ref.current
-    element.showModal()
-    return () => element.close()
-  }, [])
-  return <dialog ref={ref} aria-labelledby="dialog-title" onCancel={(event) => { event.preventDefault(); close() }}>
+    if (active) element.showModal()
+    return () => { if (element.open) element.close() }
+  }, [active])
+  return <dialog ref={ref} aria-labelledby={label} onCancel={(event) => { event.preventDefault(); close() }}>
     <header className="dialog-heading">
-      <h2 id="dialog-title">{title}</h2>
+      <h2 id={label}>{title}</h2>
       <button type="button" className="icon-button" aria-label="Cerrar" onClick={close}><Icon name="close" /></button>
     </header>
     {children}

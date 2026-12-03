@@ -32,3 +32,9 @@ Si ya hay Chromium disponible, `PLAYWRIGHT_CHROMIUM_EXECUTABLE` permite elegir e
 Pruebas unitarias añadidas para periodos, serie de saldo, rendimiento por hora con intervalos solapados, categorías de Hold’em, desempates, equity ponderada, simulación, outs, bloqueadores, ICM, botes secundarios y hábitos. La prueba de navegador cubre también el selector de periodos, la edición rápida de resultados, la evaluación posterior, la agenda diaria, el cálculo de equity, una reconstrucción guardada y un ejercicio. Se mantienen las pruebas de RLS, respaldo, persistencia entre perfiles y PWA.
 
 La instalación en iPhone, la configuración de Supabase alojado y el video para cada códec dependen del dispositivo real. Las pruebas de navegador usan 390 y 1366 px con el mismo esquema de prueba y el backend SQL local.
+
+## diego. 0.3
+
+La base 0.2 se ejecutó en Chromium antes del rediseño. La suite 0.3 comprueba el registro de torneo con importe predefinido, importe personalizado y plantilla, el título automático, recuperación de borrador, cierre sin cobro con bounties intactos, reentradas, cola de resultados, selector gráfico de cartas, acceso global, calculadoras y edición de preferencias. Las pruebas de dominio cubren orden y validación de buy-ins, estados de torneo y conservación de la exposición al archivar.
+
+Validación completada en Chromium a 390 y 1366 px mediante `npm run test:browser`, con almacenamiento local de prueba y PostgreSQL. `DIEGO_SCREENSHOTS` guarda tomas por pantalla. El iPhone físico requiere una prueba independiente.

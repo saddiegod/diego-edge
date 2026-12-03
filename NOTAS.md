@@ -37,3 +37,12 @@ Base auditada: `bc6fcee` en `saddiegod/diego-edge`.
 - Las acciones NLHE estándar siguen el turno de mesa. Los formatos con reglas excepcionales de sala, antes distintos al individual, straddles, cash-out y fichas impares quedan fuera. El resultado se oculta en el constructor y en las fichas durante el repaso.
 - Las evaluaciones y pausas son herramientas personales. La pausa detiene el inicio o la reanudación del cronómetro en Diego y permite registrar retrospectivamente. La aplicación no controla servicios de terceros.
 - Verificación de Supabase mediante PostgreSQL local y transporte de prueba. El usuario confirmó acceso al Preview ya conectado. La sesión autenticada del usuario y sus datos reales quedaron fuera de la prueba automatizada.
+
+## Decisiones de 0.3
+
+- Se contaron acciones desde Inicio, considerando cada toque o campo completado como una interacción y excluyendo el texto tecleado dentro del campo. El alta de torneo pasó de cinco interacciones a tres, un depósito de cuatro a tres, una mano mediante nota de cuatro a tres y el inicio del cronómetro de dos a una. Las acciones opcionales no entran en el conteo.
+- Los detalles de importe, plataforma y modalidad predeterminada, plantillas, progreso de Academia y preferencias se guardan como campos opcionales en registros existentes. No hay migración ni cambio de claves o autenticación.
+- Archivar cambia la visibilidad y el estado. Conserva tanto los resultados cerrados en las estadísticas como el dinero comprometido por torneos aún abiertos. Quitar una plantilla la oculta sin invalidar los torneos creados anteriormente.
+- La X y Escape minimizan el formulario con su estado en memoria. La recarga o el descarte explícito terminan ese borrador. Los registros enviados conservan la cola y la idempotencia existentes.
+- Replay inmersivo ocupa el espacio de la ventana de la aplicación y funciona dentro de la PWA. El video y las marcas locales continúan en el dispositivo.
+- La agenda organiza mañana, tarde, noche y actividades sin horario. Duplicar abre una copia editable sin copiar el tiempo realizado. Los valores financieros, la metodología de equity y los algoritmos de Hold’em se conservan.

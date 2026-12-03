@@ -1,3 +1,4 @@
+import { CardsText } from './VisualCards.jsx'
 import { useState } from 'react'
 import { combinations, evaluateHand, headsUpEquity, icm, immediateOuts, stackToPot, validateCards } from '../domain/holdem.js'
 import { callMath } from '../domain/poker.js'
@@ -19,8 +20,7 @@ function numbers(text) {
   return text.trim().split(/[\s,]+/).filter(Boolean).map(Number)
 }
 
-export function MathLab() {
-  const [tool, setTool] = useState('equity')
+export function MathLab({ tool = 'equity' }) {
   const [answer, setAnswer] = useState('')
   const [error, setError] = useState('')
   function calculate(event) {
@@ -42,6 +42,11 @@ export function MathLab() {
           report.error != null && 'Error muestral aproximado (95 %): ±' + (report.error * 100).toFixed(2) + ' puntos porcentuales',
           outs && 'Cartas que te ponen por delante en la próxima calle: ' + (outs.join(', ') || 'ninguna') + '. En flop puede haber cambios en river.',
         ].filter(Boolean).join('\n'))
+      } else if (tool === 'outs') {
+        const hero = cards(data.get('hero')), opponent = cards(data.get('opponent')), board = cards(data.get('board'))
+        if (hero.length !== 2 || opponent.length !== 2 || ![3, 4].includes(board.length)) throw new Error('Introduce dos cartas por jugador y un flop o turn.')
+        const result = immediateOuts(hero, opponent, board)
+        setAnswer(result == null ? 'La mano propia ya va por delante o empata.' : result.length + ' outs inmediatos · ' + (result.join(' ') || 'ninguno'))
       } else if (tool === 'icm') {
         setAnswer(icm(numbers(data.get('stacks')), numbers(data.get('payouts'))).map((value, i) => 'Jugador ' + (i + 1) + ': ' + value.toFixed(2)).join('\n'))
       } else if (tool === 'combos') {
@@ -60,21 +65,30 @@ export function MathLab() {
     }
   }
 
-  return <Card title="Motor de estudio · Hold’em" icon="chart">
-    <p className="muted">Análisis posterior. Equity heads-up al showdown, sin decisiones futuras ni rake. ICM asigna valor a stacks, sin bounties.</p>
-    <Field label="Cálculo"><select value={tool} onChange={(event) => { setTool(event.target.value); setAnswer(''); setError('') }}>
-      <option value="equity">Equity y outs</option><option value="rank">Evaluador de cartas</option>
-      <option value="combos">Combinaciones y bloqueadores</option><option value="spr">SPR</option><option value="icm">ICM</option>
-    </select></Field>
+  const descriptions = {
+    equity: ['Equity', 'Showdown heads-up: (victorias + ½ empates) ÷ desenlaces ponderados. Ejemplo: 40 victorias y 10 empates en 100 observaciones dan 45 %.'],
+    outs: ['Outs inmediatos', 'Cuenta las cartas de la próxima calle que te dejan por delante contra una mano conocida. Si quedan dos calles, el rival todavía puede mejorar.'],
+    combos: ['Combinatoria', 'Con n cartas disponibles existen n × (n − 1) ÷ 2 manos de dos cartas. Por ejemplo, 52 cartas generan 1326 combinaciones.'],
+    rank: ['Evaluador de cartas', 'Compara las mejores cinco cartas entre las disponibles. Un as puede completar A-2-3-4-5 o T-J-Q-K-A.'],
+    icm: ['ICM', 'Pondera premios por probabilidades de posición obtenidas a partir de stacks. Con stacks iguales y premios 80 y 20, cada jugador comienza con 50 de valor ICM.'],
+    spr: ['Stack to pot ratio', 'Stack efectivo ÷ bote. Si el stack es 1200 y el bote es 300, el SPR es 4. Usa la misma unidad para ambos.'],
+  }
+  return <Card title={descriptions[tool][0]} icon="chart">
+    <p className="muted">{descriptions[tool][1]}</p>
     <form key={tool} className="editor" onSubmit={calculate}>
       {tool === 'equity' && <>
-        <TextField label="Tus dos cartas" name="hero" placeholder="As Kd" required />
-        <TextField label="Tablero (opcional)" name="board" placeholder="7h 8d 2c" />
+        <CardsText label="Tus dos cartas" name="hero" limit={2} placeholder="As Kd" required />
+        <CardsText label="Tablero (opcional)" name="board" limit={5} placeholder="7h 8d 2c" />
         <Field label="Combinaciones rivales · una por línea"><textarea name="range" placeholder={'Qh Qd @ 2\nJs Jh @ 1'} rows="3" required maxLength="30000" /></Field>
         <p className="muted">Peso opcional tras @. Por ejemplo, peso 2 selecciona esa combinación el doble que peso 1.</p>
       </>}
-      {tool === 'rank' && <TextField label="Cinco a siete cartas" name="rank" required />}
-      {tool === 'combos' && <TextField label="Cartas retiradas (opcional)" name="dead" placeholder="As Ad" />}
+      {tool === 'outs' && <>
+        <CardsText label="Tus dos cartas" name="hero" limit={2} required />
+        <CardsText label="Cartas del rival" name="opponent" limit={2} required />
+        <CardsText label="Flop o turn" name="board" limit={4} required />
+      </>}
+      {tool === 'rank' && <CardsText label="Cinco a siete cartas" name="rank" required />}
+      {tool === 'combos' && <CardsText label="Cartas retiradas (opcional)" name="dead" placeholder="As Ad" />}
       {tool === 'spr' && <div className="form-grid"><TextField label="Stack efectivo" name="stack" type="number" min="0" required />
         <TextField label="Bote" name="pot" type="number" min="1" required /></div>}
       {tool === 'icm' && <>
@@ -111,8 +125,25 @@ const lessons = [
     'Stacks 75 y 25, con premios 80 y 20. ¿Cuánto vale el stack de 75?', () => icm([75, 25], [80, 20])[0], 'unidades'],
 ]
 
-export function Academy({ scope }) {
-  const [lesson, setLesson] = useState(0)
+export function Academy({ scope, initialLesson, training = false, settings, saveSettings, settingsPending }) {
+  const [lesson, setLesson] = useState(initialLesson ?? (training ? 1 : 0))
+  const [query, setQuery] = useState('')
+  const [favoriteOnly, setFavoriteOnly] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [studyNotice, setStudyNotice] = useState('')
+  const [draftProgress, setDraftProgress] = useState(null)
+  const progress = settings.lessons ?? {}
+  const study = settingsPending || saving ? draftProgress ?? progress : progress
+  async function changeProgress(index, patch) {
+    if (saving || settingsPending) return
+    const next = { ...study, [index]: { ...study[index], ...patch } }
+    setSaving(true)
+    setDraftProgress(next)
+    setStudyNotice('')
+    try { await saveSettings({ lessons: next }); setStudyNotice('Cambio guardado en este equipo.') }
+    catch (error) { setStudyNotice(error.message || 'No se pudo guardar el progreso.') }
+    finally { setSaving(false) }
+  }
   const [answer, setAnswer] = useState('')
   const [feedback, setFeedback] = useState('')
   const [practice, setPractice] = useState(null)
@@ -139,10 +170,25 @@ export function Academy({ scope }) {
     setReminders(next)
     try { localStorage.setItem('diego-lessons-' + scope, JSON.stringify(next)) } catch { /* Keep reminder in memory. */ }
   }
-  return <Card title="Academia" icon="lab">
-    <Field label="Lección"><select value={lesson} onChange={(event) => chooseLesson(Number(event.target.value))}>
-      {lessons.map(([title], i) => <option key={title} value={i}>{title}</option>)}
-    </select></Field>
+  return <div className="full-width academy-layout">
+    {!training && <Card title="Biblioteca de lecciones" icon="lab">
+      <TextField label="Buscar concepto" type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <label className="check"><input type="checkbox" checked={favoriteOnly} onChange={(event) => setFavoriteOnly(event.target.checked)} />Solo favoritas</label>
+      <ul className="lesson-list">{lessons.map(([title], i) => ({ title, i })).filter(({ title, i }) =>
+        title.toLowerCase().includes(query.toLowerCase().trim()) && (!favoriteOnly || study[i]?.favorite)
+      ).map(({ title, i }) => <li key={title} className={i === lesson ? 'selected' : ''}>
+        <button className="record-button" onClick={() => chooseLesson(i)}><span><strong>{title}</strong><span>
+          {i < 5 ? 'Inicial · aprox. 4 min' : 'Intermedia · aprox. 6 min'}</span></span><small>{study[i]?.reviewedAt ? 'Revisada' : 'Por explorar'}</small></button>
+        <small>{study[i]?.reviewedAt ? 'Última revisión · ' + study[i].reviewedAt : 'Sin revisión registrada'}{study[i]?.favorite && ' · Favorita'}</small>
+      </li>)}</ul>
+    </Card>}
+    <Card title={training ? 'Entrenamiento de pot odds' : lessons[lesson][0]} icon="lab">
+      {!training && <div className="button-row">
+        <button type="button" aria-pressed={Boolean(study[lesson]?.favorite)} disabled={saving || settingsPending}
+          onClick={() => void changeProgress(lesson, { favorite: !study[lesson]?.favorite })}>{study[lesson]?.favorite ? 'Quitar de favoritas' : 'Marcar favorita'}</button>
+        <button type="button" disabled={saving || settingsPending} onClick={() => void changeProgress(lesson, { reviewedAt: today })}>Marcar revisada</button>
+      </div>}
+      {studyNotice && <p className="muted" role="status">{studyNotice}</p>}
     <p>{explanation}</p>
     <p className="muted">{practice?.prompt ?? prompt}</p>
     <form className="editor" onSubmit={(event) => {
@@ -161,5 +207,5 @@ export function Academy({ scope }) {
     </div>
     {reminders[lesson] && <p className="muted">Próximo repaso en este dispositivo · {reminders[lesson]}</p>}
     <p className="subtle-line">Lectura · Michael Acevedo, <i>Modern Poker Theory</i>, fundamentos y torneos. Los ejemplos son propios.</p>
-  </Card>
+  </Card></div>
 }

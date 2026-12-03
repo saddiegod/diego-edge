@@ -133,12 +133,12 @@ function Replay({ hands, open, scope, markDraft }) {
   </Card>
 }
 
-function PotOdds() {
+function PotOdds({ evMode = false }) {
   const [pot, setPot] = useState('')
   const [call, setCall] = useState('')
   const [equity, setEquity] = useState('')
   const result = pot !== '' && call !== '' ? callMath(Number(pot), Number(call), equity === '' ? null : Number(equity) / 100) : null
-  return <Card title="Pot odds · Hold’em" icon="chart">
+  return <Card title={evMode ? 'Valor esperado del call' : 'Pot odds · Hold’em'} icon="chart">
     <p className="muted">Ejercicio posterior a la sesión. Usa la misma unidad para el bote y el coste.</p>
     <div className="form-grid">
       <TextField label="Bote actual, incluida la apuesta rival" type="number" min="0" step="any" value={pot} onChange={(e) => setPot(e.target.value)} />
@@ -156,9 +156,12 @@ function PotOdds() {
   </Card>
 }
 
-export function Lab({ records, legacy, open, scope }) {
+export function Lab({ records, legacy, open, scope, initialView, settings, saveSettings, settingsPending }) {
   const [search, setSearch] = useState('')
-  const [pendingOnly, setPendingOnly] = useState(false)
+  const [pendingOnly, setPendingOnly] = useState(initialView === 'pending')
+  const [view, setView] = useState(initialView?.startsWith('lesson:') ? 'academy' : initialView === 'pending' ? 'library' : initialView ?? 'replay')
+  const [calc, setCalc] = useState('odds')
+  const [immersive, setImmersive] = useState(false)
   const [builder, setBuilder] = useState()
   const [draftPoint, setDraftPoint] = useState(null)
   const [exercise, setExercise] = useState(null)
@@ -168,10 +171,22 @@ export function Lab({ records, legacy, open, scope }) {
     return (!pendingOnly || !item.reviewed) && haystack.includes(search.toLowerCase().trim())
   })
   const leaks = legacy?.filter(({ type }) => type === 'leak') ?? []
+  useEffect(() => {
+    if (!immersive) return
+    function exit(event) { if (event.key === 'Escape' && !event.defaultPrevented) setImmersive(false) }
+    window.addEventListener('keydown', exit)
+    return () => window.removeEventListener('keydown', exit)
+  }, [immersive])
   return <>
     <PageHeading title="Laboratorio" subtitle="Revisa después de jugar." />
+    <nav className="section-nav" aria-label="Vistas de Laboratorio">
+      {Object.entries({ replay: 'Replay', library: 'Biblioteca', calculators: 'Calculadoras', academy: 'Academia', training: 'Entrenamiento' }).map(([key, title]) =>
+        <button key={key} aria-current={view === key ? 'page' : undefined} onClick={() => setView(key)}>{title}</button>)}
+    </nav>
     <div className="dashboard-grid">
-      <div className="full-width replay-workspace">
+      <div hidden={view !== 'replay'} className={'full-width replay-stage' + (immersive ? ' immersive' : '')}>
+      <div className="replay-top"><button onClick={() => setImmersive(!immersive)}>{immersive ? 'Salir de pantalla completa' : 'Pantalla completa'}</button></div>
+      <div className="replay-workspace">
         <Replay hands={hands} open={open} scope={scope} markDraft={setDraftPoint} />
         <Card title="Mesa de reconstrucción" icon="lab">
           {draftPoint && <p className="muted">{draftPoint.videoName} · {draftPoint.videoTime.toFixed(1)} s</p>}
@@ -181,28 +196,34 @@ export function Lab({ records, legacy, open, scope }) {
             {builder && <button onClick={() => { setBuilder(undefined); setDraftPoint(null) }}>Nueva reconstrucción</button>}
           </div>
         </Card>
-      </div>
-      <Card title="Biblioteca de manos" icon="note" action={<button className="text-button" onClick={() => open('hand')}>Registrar mano</button>}>
+      </div></div>
+      {view === 'library' && <div className="full-width"><Card title="Biblioteca de manos" icon="note" action={<button className="text-button" onClick={() => open('hand')}>Registrar mano</button>}>
         <TextField label="Buscar por carta, posición, etiqueta o nota" value={search} onChange={(event) => setSearch(event.target.value)} type="search" />
         <label className="check"><input type="checkbox" checked={pendingOnly} onChange={(e) => setPendingOnly(e.target.checked)} />Solo pendientes</label>
         {results.length ? <ul className="plain-list">{results.map((record) => {
           const item = record.payload
           return <li key={record.id}><button className="record-button" onClick={() => open('hand', { existing: record })}>
             <span><strong>{item.cards?.filter(Boolean).join(' ') || 'Mano'} · {item.street}</strong>
-              <span className="note-preview">{[item.position, item.decision, item.note, ...item.tags].filter(Boolean).join(' · ')}</span></span>
+              <span className="note-preview">{[item.position, item.decision, item.note, ...(item.tags ?? [])].filter(Boolean).join(' · ')}</span></span>
             <span>{item.reviewed ? 'Revisada' : 'Pendiente'}</span>
-          </button>{item.detail && <button className="text-button" onClick={() => setExercise(record)}>Practicar esta mano</button>}</li>
+          </button>{item.detail && <button className="text-button" onClick={() => { setExercise(record); setView('training') }}>Practicar esta mano</button>}</li>
         })}</ul> : <Empty>Sin manos en esta selección.</Empty>}
       </Card>
-      {exercise && <Card title="Ejercicio con tu mano" icon="lab">
+      </div>}
+      {view === 'training' && (exercise ? <Card title="Ejercicio con tu mano" className="full-width" icon="lab">
         <p className="muted">Avanza un paso a la vez. Puedes reconstruir tu decisión antes de mostrar el resultado.</p>
         <HandBuilder fromStart key={exercise.id} value={exercise.payload.detail} update={(detail) => setExercise({ ...exercise, payload: { ...exercise.payload, detail } })} />
         <div className="button-row"><button onClick={() => setExercise(null)}>Cerrar ejercicio</button></div>
-      </Card>}
-      <PotOdds />
-      <MathLab />
-      <Academy scope={scope} />
-      {leaks.length > 0 && <Card title="Notas técnicas anteriores" icon="note">
+      </Card> : <Academy {...{ scope, settings, saveSettings, settingsPending }} training />)}
+      {view === 'calculators' && <div className="full-width">
+        <nav className="section-nav" aria-label="Calculadoras de Hold’em">
+          {Object.entries({ odds: 'Pot odds', equity: 'Equity', ev: 'EV', combos: 'Combinatoria', outs: 'Outs', spr: 'SPR', icm: 'ICM', rank: 'Evaluador' }).map(([key, title]) =>
+            <button key={key} aria-current={calc === key ? 'page' : undefined} onClick={() => setCalc(key)}>{title}</button>)}
+        </nav>
+        {['odds', 'ev'].includes(calc) ? <PotOdds key={calc} evMode={calc === 'ev'} /> : <MathLab key={calc} tool={calc} />}
+      </div>}
+      {view === 'academy' && <Academy {...{ scope, settings, saveSettings, settingsPending }} initialLesson={initialView?.startsWith('lesson:') ? Number(initialView.slice(7)) : null} />}
+      {view === 'library' && leaks.length > 0 && <Card title="Notas técnicas anteriores" icon="note">
         <details className="disclosure"><summary>Ver {leaks.length} notas</summary>
           <ul className="plain-list">{leaks.map((item) => <li key={item.id}><strong>{item.buyin} · {item.date}</strong><span>{item.note}</span></li>)}</ul>
         </details>
