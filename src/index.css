@@ -338,3 +338,20 @@ dialog::backdrop { background: #090a0ed9; }
   border-color: #ecf0e9;
   color: #171b19;
 }
+
+.balance-card .balance, .capital-panel .balance { font-size: clamp(2.65rem, 6vw, 4rem); }
+.capital-panel .period-switch { margin-top: .55rem; }
+.finance-plot { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .35rem .55rem; }
+.finance-axis { display: flex; flex-direction: column; justify-content: space-between; padding-block: .2rem; color: var(--muted); font-size: .72rem; font-variant-numeric: tabular-nums; }
+.finance-plot figcaption { grid-column: 2; }
+.finance-plot svg { height: clamp(112px, 15vw, 172px); }
+.chart-value { flex-wrap: wrap; }
+.finance-plot ellipse { fill: var(--text); }
+.finance-plot ellipse[data-movement="deposit"] { fill: var(--positive); }
+.finance-plot ellipse[data-movement="withdrawal"] { fill: var(--negative); }
+.finance-row { display: flex; justify-content: space-between; gap: .65rem; }
+.chart-operation { margin-top: .3rem; }
+.finance-legend { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .35rem; font-size: .72rem; }
+.operation-list li { display: grid; gap: .2rem; }
+.operation-list li > button { justify-self: start; }
+.finance-plot ellipse[data-movement="both"] { fill: var(--positive); stroke: var(--negative); stroke-width: 2; vector-effect: non-scaling-stroke; }

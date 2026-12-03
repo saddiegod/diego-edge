@@ -4,6 +4,7 @@ import { dayAt, instantAt, mergedTime, validDay, weekOf } from '../src/domain/da
 import { centsFrom, exposure, ledger, profitBetween, tournamentStats, tournamentTotals } from '../src/domain/finance.js'
 import { isScheduled, readiness, weekTotals } from '../src/domain/planning.js'
 import { callMath } from '../src/domain/poker.js'
+import { financeFixture, fixtureBalances } from './finance-fixture.mjs'
 import { legacyCsv } from '../src/data/export.js'
 
 const day = '2026-12-02'
@@ -44,7 +45,7 @@ test('saldo, rendimiento y exposición pendiente contablemente separados', () =>
     record('transaction', { type: 'rakeback', amount: 25 }),
     record('tournament', tournament),
     record('tournament', { ...tournament, completed: false, buyIn: 100, addOns: 0, reentries: 0 }),
-    record('session', { cashResult: -50, endedAt: 1 }),
+    record('session', { cashResult: -50, endedAt: instantAt(day + 'T09:05') }),
     record('session', { cashResult: 3000, endedAt: null }),
   ]
   const historic = [
@@ -150,9 +151,10 @@ test('el gráfico arrastra el saldo anterior y conserva datos fechados junto a h
     { day: '2026-12-03', balance: 99 },
   ]
   const window = financeWindow('2026-12-02', '7', events)
-  assert.deepEqual(financialHistory(events, 5000, window), {
-    points: [['2026-12-02', 5550]], initial: 6000, final: 5550, minimum: 5550, maximum: 6000, undated: 2,
-  })
+  const series = financialHistory(events, 5000, window)
+  assert.deepEqual(series.points.map(({ day, amount, uncertain }) => [day, amount, uncertain]), [['2026-12-02', 5550, true]])
+  assert.deepEqual([series.initial, series.final, series.minimum, series.maximum, series.undated, series.afterPeriod],
+    [6000, 5550, 5550, 6000, 2, 1])
   assert.equal(financialHistory(events, null, window), null)
   assert.deepEqual(financialHistory([], 0, window).points, [])
   assert.deepEqual(financialHistory(events.slice(0, 1), 5000, window).points, [])
@@ -165,13 +167,13 @@ test('beneficio de juego y bankroll divergen por movimientos, premios y exposici
     record('transaction', { type: 'withdrawal', day: '2026-12-01', amount: 1000 }),
     record('transaction', { type: 'bonus', amount: 200 }),
     record('transaction', { type: 'rakeback', amount: 50 }),
-    record('session', { cashResult: -50, endedAt: 1 }),
+    record('session', { cashResult: -50, endedAt: instantAt(day + 'T09:05') }),
   ]
   const row = { ...tournament, archived: true, completed: false }
   const model = ledger({ opening: 1000 }, [...base, record('tournament', row)], [])
   const window = financeWindow(day, 'all', model.events)
-  assert.deepEqual(financialHistory(model.events, null, window, 'play').points, [[day, -50]])
-  assert.deepEqual(financialHistory(model.events, 1000, window).points, [['2026-12-01', 0], [day, 2675]])
+  assert.deepEqual(financialHistory(model.events, null, window, 'play').points.map(({ day, amount }) => [day, amount]), [[day, -50]])
+  assert.deepEqual(financialHistory(model.events, 1000, window).points.map(({ day, amount }) => [day, amount]), [['2026-12-01', 0], [day, 2675]])
   const closed = ledger({ opening: 1000 }, [...base, record('tournament', { ...row, completed: true })], [])
   assert.equal(closed.balance - model.balance, 775)
   assert.equal(financialHistory(closed.events, null, window, 'play').final, 200)
@@ -185,7 +187,7 @@ test('la serie diaria conserva cientos de fechas con actividad sin rellenar huec
   const events = Array.from({ length: 300 }, (_, i) => ({ day: addDays(start, i * 2), balance: 20 }))
   const result = financialHistory(events, -50, { start, end: '2026-01-01' })
   assert.equal(result.points.length, 300)
-  assert.deepEqual(result.points[1], ['2024-01-03', -10])
+  assert.deepEqual([result.points[1].day, result.points[1].amount], ['2024-01-03', -10])
   assert.equal(result.minimum, -50)
   assert.equal(result.maximum, 5950)
 })
@@ -351,4 +353,68 @@ test('Monte Carlo heads-up para dos pares de ases respeta simetría y precisión
   assert.ok(result.tie > .9)
   assert.ok(result.error > 0)
   assert.ok(Math.abs(result.equity - .5) < .02)
+})
+
+test('seis operaciones intradía producen los siete saldos y un beneficio de $17.26', async () => {
+  const { financialHistory, financeWindow } = await import('../src/domain/finance.js')
+  const data = ledger({ opening: 1000 }, financeFixture(day).reverse(), [])
+  const window = financeWindow(day, 'today', data.events)
+  const series = financialHistory(data.events, 1000, window)
+  assert.deepEqual([series.initial, ...series.points.map(({ amount }) => amount)], fixtureBalances)
+  assert.equal(series.final, data.balance)
+  assert.equal(data.totals.play, 1726)
+  assert.equal(financialHistory(data.events, null, window, 'play').final, 1726)
+  assert.equal(financialHistory(data.events, 1000, window, 'balance', 'tournaments').points.length, 5)
+  assert.equal(financialHistory(data.events, 1000, window, 'balance', 'daily').points.length, 1)
+  assert.equal(data.totals.deposit, 500)
+})
+
+test('coincidencias de hora y operaciones sin hora jamás reciben orden artificial', async () => {
+  const { financialHistory, financeWindow } = await import('../src/domain/finance.js')
+  const records = financeFixture(day)
+  records[2].payload.resultTime = records[1].payload.resultTime
+  const ledgerFor = (records) => ledger({ opening: 1000 }, records, [])
+  const window = financeWindow(day, 'today', [])
+  const data = ledgerFor(records)
+  const complete = financialHistory(data.events, 1000, window)
+  assert.equal(complete.points[1].operations.length, 2)
+  assert.equal(complete.points[1].amount, 1350)
+  records[0].payload.effectiveTime = null
+  const daily = financialHistory(ledgerFor(records).events, 1000, window)
+  assert.equal(daily.points.length, 1)
+  assert.equal(daily.points[0].time, null)
+  assert.equal(daily.ambiguousDays, 1)
+  assert.equal(daily.final, 3226)
+})
+
+test('la revisión retroactiva conserva fecha de registro independiente y reconcilia totales', async () => {
+  const { financialHistory, financeWindow } = await import('../src/domain/finance.js')
+  const [deposit, tournament] = financeFixture(day)
+  deposit.id = 'dep'; deposit.revision = 3; deposit.updated_at = '2026-12-02T19:00:00Z'
+  deposit.payload.day = '2026-12-01'
+  const original = '2026-12-01T16:00:00Z'
+  const origins = [{ record_id: 'dep', saved_at: original }]
+  const records = [deposit, { ...tournament, payload: { ...tournament.payload, archived: true } },
+    record('transaction', { type: 'withdrawal', amount: 2000, effectiveTime: '10:00' }),
+    record('transaction', { type: 'bonus', amount: 25, effectiveTime: '11:00' }),
+    record('transaction', { type: 'rakeback', amount: 25, effectiveTime: '11:20' }),
+    record('transaction', { type: 'deposit', amount: 600, voided: true }),
+    { ...tournament, payload: { ...tournament.payload, voided: true } },
+  ]
+  const data = ledger({ opening: 1000 }, records, [], origins)
+  assert.equal(data.events[0].registeredAt, original)
+  assert.equal(data.events[0].day, '2026-12-01')
+  assert.equal(data.totals.deposit, 500)
+  assert.equal(data.totals.cost, 100)
+  assert.equal(data.totals.play, -100)
+  assert.equal(data.profit, -50)
+  const window = financeWindow(day, 'today', data.events)
+  const series = financialHistory(data.events, 1000, window)
+  assert.equal(series.initial, 1500)
+  assert.equal(series.final, -550)
+  assert.equal(series.final, data.balance)
+  const unknown = ledger({ opening: 1000 }, [], [{ id: 1786485600000, type: 'cash', amount: 1, date: '11 ago' }])
+  assert.equal(unknown.events[0].day, null)
+  assert.ok(unknown.events[0].registeredAt)
+  assert.equal(unknown.balance, 1100)
 })

@@ -46,6 +46,13 @@ function ResultFields({ item }) {
       </select></Field>
 
     </div>
+    <details className="disclosure"><summary>Fecha y hora del resultado</summary>
+      <div className="form-grid">
+        <TextField label="Fecha efectiva del resultado" name="resultDay" type="date" defaultValue={item.resultDay ?? ''} />
+        <TextField label="Hora efectiva del resultado (CDMX)" name="resultTime" type="time" defaultValue={item.resultTime ?? ''} />
+      </div>
+      <p className="muted">Si dejas la fecha vacía, se conserva el día del torneo. La hora es opcional.</p>
+    </details>
     <details className="disclosure"><summary>Otros premios</summary>
       <MoneyField label="Otros premios (USD)" name="otherPrizes" defaultValue={dollarsInput(item.otherPrizes)} />
     </details>
@@ -120,7 +127,10 @@ export function TournamentFields({ item, today, sessionRows, templateRows, templ
         <TextField label="Nombre" name="title" value={title} placeholder="Automático: formato, modalidad y buy-in" maxLength="120" onChange={(event) => setTitle(event.target.value)} />
         <TextField label="Plataforma" name="platform" value={platform} maxLength="100" onChange={(event) => setPlatform(event.target.value)} />
         <MoneyField label="Comisión incluida por entrada (USD)" name="rake" value={rake} onChange={(event) => setRake(event.target.value)} />
-        {!templateOnly && <TextField label="Fecha" name="day" type="date" defaultValue={item.day ?? today} />}
+        {!templateOnly && <>
+          <TextField label="Fecha" name="day" type="date" defaultValue={item.day ?? today} />
+          <TextField label="Hora de entrada (CDMX, opcional)" name="effectiveTime" type="time" defaultValue={item.effectiveTime ?? ''} />
+        </>}
       </div>
       <Choice label="Velocidad" name="speed" options={SPEEDS.map((option) => [option, option === 'Hyper Turbo' ? 'Hyper' : option])}
         value={speed} onChange={setSpeed} custom />

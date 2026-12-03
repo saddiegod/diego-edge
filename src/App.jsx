@@ -179,7 +179,7 @@ function Workspace({ user, onError }) {
   const currentSettings = snapshot?.records?.find(({ kind }) => kind === 'settings')
   const settings = { ...legacyPreferences(user), ...currentSettings?.payload }
   const records = activeRecords(snapshot?.records ?? []).slice().sort((a, b) => b.updated_at.localeCompare(a.updated_at))
-  const model = ledger(settings, records, snapshot?.sessions ?? [])
+  const model = ledger(settings, records, snapshot?.sessions ?? [], snapshot?.origins ?? [])
   model.available = Boolean(snapshot?.records && snapshot?.sessions)
   if (!model.available) model.balance = null
   const totals = weekTotals(today, activeRecords(records, 'activity'), activeRecords(records, 'session'))
@@ -309,11 +309,11 @@ function Workspace({ user, onError }) {
         {!loaded && <p role="status" className="notice">Cargando tus datos…</p>}
         {loaded && !snapshot?.records && <p className="notice" role="status">El almacenamiento de Diego aún no está disponible. Tu historial anterior se muestra cuando está accesible.</p>}
         {snapshot && Object.keys(snapshot.errors).length > 0 && <details className="notice"><summary>Algunos datos pueden estar desactualizados</summary>
-          {Object.keys(snapshot.errors).map((key) => <p key={key}>{({ sessions: 'Sesiones históricas', habits: 'Diario y hábitos anteriores', records: 'Registros de Diego' })[key]}</p>)}
+          {Object.keys(snapshot.errors).map((key) => <p key={key}>{({ sessions: 'Sesiones históricas', habits: 'Diario y hábitos anteriores', records: 'Registros de Diego', origins: 'Fechas de registro financiero' })[key]}</p>)}
           <button onClick={() => void workspace.refresh()}>Reintentar</button>
         </details>}
         {page === 'home' && <Dashboard {...{ today, model, settings, rate, records, totals, navigate, open, startNow }} />}
-        {page === 'bankroll' && <Bankroll {...{ model, settings, records, open, rate, today }} />}
+        {page === 'bankroll' && <Bankroll {...{ model, settings, open, rate, today }} />}
         {page === 'sessions' && <Sessions key={subview ?? 'summary'} initialView={subview} records={records} legacy={snapshot?.sessions} timer={timer} today={today} open={open} settings={settings} />}
         {page === 'lab' && <Suspense fallback={<p className="notice" role="status">Abriendo Laboratorio…</p>}><Lab key={subview ?? 'replay'} initialView={subview} saveSettings={(changes) => save('settings', { ...settings, ...changes }, currentSettings ?? { id: settingsId, revision: 0 })} settingsPending={pending.some((item) => item.p_id === settingsId)} {...{ settings }} scope={user.id} records={records} legacy={snapshot?.sessions} open={open} /></Suspense>}
         {page === 'mental' && <Mental records={records} habits={snapshot?.habits} {...{ today, settings, model, open }} />}

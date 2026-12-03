@@ -2,11 +2,12 @@ import { supabase } from '../supabase.js'
 
 const PAGE_SIZE = 250
 
-async function allPages(table, owner, keys, signal) {
+async function allPages(table, owner, keys, signal, { columns = '*', initialRevisions = false } = {}) {
   const rows = []
   for (let offset = 0; ; offset += PAGE_SIZE) {
-    let query = supabase.from(table).select('*').eq('user_id', owner)
+    let query = supabase.from(table).select(columns).eq('user_id', owner)
       .range(offset, offset + PAGE_SIZE - 1)
+    if (initialRevisions) query = query.eq('revision', 1)
     for (const key of keys) query = query.order(key, { ascending: true })
     if (signal) query = query.abortSignal(signal)
     const { data, error } = await query
@@ -21,8 +22,9 @@ export async function fetchSnapshot(owner, signal, previous = {}) {
     ['records', 'diego_records', ['id']],
     ['sessions', 'sessions', ['id']],
     ['habits', 'daily_habits', ['id']],
+    ['origins', 'diego_ledger_history', ['record_id'], { columns: 'record_id,saved_at', initialRevisions: true }],
   ]
-  const results = await Promise.allSettled(tables.map(([, table, keys]) => allPages(table, owner, keys, signal)))
+  const results = await Promise.allSettled(tables.map(([, table, keys, options]) => allPages(table, owner, keys, signal, options)))
   const data = {}
   const errors = {}
   results.forEach((result, index) => {

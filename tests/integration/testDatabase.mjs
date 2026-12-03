@@ -5,7 +5,7 @@ export const owner = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 export const other = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 export const sqlFile = (path) => readFile(new URL('../../supabase/' + path, import.meta.url), 'utf8')
 
-export async function createTestDatabase() {
+export async function createTestDatabase({ seedLegacy = true } = {}) {
   const db = new PGlite()
   await db.exec(`
     create role anon; create role authenticated;
@@ -23,9 +23,9 @@ export async function createTestDatabase() {
   for (const file of ['staging_legacy.sql', 'migrations/202612020001_diego_records.sql', 'migrations/202612020002_diego_write_guards.sql']) {
     await db.exec(await sqlFile(file))
   }
-  await db.exec(`
+  if (seedLegacy) await db.exec(`
     insert into public.sessions (user_id, id, type, amount, date, archived, note) values
-      ('${owner}', 1786485600000, 'cash', 1, '11 ago', false, 'fixture cash'),
+      ('${owner}', 1786485600000, 'cash', 1, '2026-08-11', false, 'fixture cash'),
       ('${owner}', 1786485600001, 'sports', 500, '11 ago', true, 'fixture sports'),
       ('${owner}', 1786485600002, 'leak', 0, '11 ago', false, 'fixture review');
     insert into public.daily_habits (user_id, id, note)

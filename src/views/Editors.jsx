@@ -104,6 +104,14 @@ function ListField({ label, name, choices, defaultValue, required }) {
     <datalist id={'field-' + name}>{choices.map((choice) => <option key={choice} value={choice} />)}</datalist></>
 }
 
+function effectiveTime(form, name, day) {
+  const time = valueOf(form, name)
+  if (time && (!day || !Number.isFinite(instantAt(day + 'T' + time)))) {
+    throw new Error('Elige una fecha y hora efectiva válidas en Ciudad de México.')
+  }
+  return time || null
+}
+
 function collectTournament(form, item, templateOnly, finishing, partial) {
   const has = (name) => form.has(name)
   if (has('buyIn') && !valueOf(form, 'buyIn')) throw new Error('Elige un buy-in o escribe otro importe.')
@@ -118,6 +126,9 @@ function collectTournament(form, item, templateOnly, finishing, partial) {
   const optionalAmount = (name) => has(name) ? centsFrom(valueOf(form, name), { optional: true }) : item[name] ?? null
   const prize = optionalAmount('prize')
   if (completed && prize == null) throw new Error('Registra el premio ordinario o elige «Sin cobro». Si aún lo desconoces, guarda como pendiente.')
+  const day = has('day') ? requireDay(valueOf(form, 'day')) : item.day
+  const resultInput = valueOf(form, 'resultDay')
+  const resultDay = has('resultDay') ? resultInput ? requireDay(resultInput) : null : item.resultDay ?? null
   const fieldSize = optionalWhole(form, 'fieldSize', 1, 1000000)
   const templateId = has('templateId') ? valueOf(form, 'templateId') || null : item.templateId ?? null
   return {
@@ -125,7 +136,9 @@ function collectTournament(form, item, templateOnly, finishing, partial) {
     templateUsedAt: templateId !== item.templateId && templateId ? new Date().toISOString() : item.templateUsedAt ?? null,
     archived: finishing ? Boolean(item.archived) : has('archived'),
     finalTable: has('finalTable') ? valueOf(form, 'finalTable') ? valueOf(form, 'finalTable') === 'true' : null : item.finalTable ?? null,
-    day: has('day') ? requireDay(valueOf(form, 'day')) : item.day,
+    day, resultDay,
+    effectiveTime: has('effectiveTime') ? effectiveTime(form, 'effectiveTime', day) : item.effectiveTime ?? null,
+    resultTime: has('resultTime') ? effectiveTime(form, 'resultTime', resultDay ?? day) : item.resultTime ?? null,
     reentries: optionalWhole(form, 'reentries', 0, 200) ?? 0, addOns: has('addOns') ? amountOf(form, 'addOns') : item.addOns,
     place: has('place') ? optionalWhole(form, 'place', 1, fieldSize ?? 1000000) : item.place ?? null,
     prize, bounty: optionalAmount('bounty') ?? (completed ? 0 : null),
@@ -294,7 +307,9 @@ const collectors = {
     const type = valueOf(form, 'type')
     const amount = amountOf(form, 'amount')
     if (!Object.hasOwn(TRANSACTIONS, type) || amount <= 0) throw new Error('El monto debe ser mayor que cero.')
-    return { type, amount, day: requireDay(valueOf(form, 'day')), platform: valueOf(form, 'platform'), note: valueOf(form, 'note') }
+    const day = requireDay(valueOf(form, 'day'))
+    return { type, amount, day, effectiveTime: effectiveTime(form, 'effectiveTime', day),
+      platform: valueOf(form, 'platform'), note: valueOf(form, 'note') }
   },
   session: collectSession,
   journal(form) {
@@ -369,6 +384,10 @@ export function Editor({ kind, context, today, records, close, save, settings, a
         payload.detail = detail
         payload.cards = detail.players[detail.hero].cards
       }
+      if (['transaction', 'tournament', 'session'].includes(kind)) {
+        payload.registeredAt = item.registeredAt ?? (existing?.revision === 1 ? existing.updated_at : null)
+          ?? (existing ? null : new Date().toISOString())
+      }
       await save(kind, payload, existing)
       close(true, event.nativeEvent.submitter?.value === 'next')
     } catch (failure) {
@@ -390,7 +409,8 @@ export function Editor({ kind, context, today, records, close, save, settings, a
         <div className="form-grid">
           <Field label="Tipo"><select name="type" defaultValue={item.type ?? context.type}><Options values={TRANSACTIONS} /></select></Field>
           <MoneyField label="Monto (USD)" name="amount" defaultValue={dollarsInput(item.amount)} required />
-          <TextField label="Fecha" name="day" type="date" defaultValue={item.day ?? today} required />
+          <TextField label="Fecha efectiva" name="day" type="date" defaultValue={item.day ?? today} required />
+          <TextField label="Hora efectiva (CDMX, opcional)" name="effectiveTime" type="time" defaultValue={item.effectiveTime ?? ''} />
           <ListField label="Plataforma" name="platform" choices={platformChoices} defaultValue={item.platform} />
         </div>
         <Field label="Nota"><textarea name="note" maxLength="4000" defaultValue={item.note} /></Field>

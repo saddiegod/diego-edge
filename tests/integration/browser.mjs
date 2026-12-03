@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto'
+import { financeFixture, fixtureBalances } from '../finance-fixture.mjs'
+import { dayAt } from '../../src/domain/dates.js'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
@@ -29,7 +32,7 @@ try {
 const user = { id: owner, aud: 'authenticated', role: 'authenticated', email: 'fixture@example.test',
   app_metadata: {}, user_metadata: { base_capital: { poker: 50 }, accent: '#b3adff' } }
 const token = 'eyJhbGciOiJIUzI1NiJ9.' + Buffer.from(JSON.stringify({ sub: owner, exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url') + '.sig'
-const db = await createTestDatabase()
+let db = await createTestDatabase()
 const errors = []
 const screenshots = process.env.DIEGO_SCREENSHOTS
 let failSave = false
@@ -71,8 +74,10 @@ async function mock(context) {
       const [table, order] = tables[url.pathname]
       const limit = Number(url.searchParams.get('limit') ?? 250)
       const offset = Number(url.searchParams.get('offset') ?? 0)
+      const originLookup = table === 'diego_ledger_history' && url.searchParams.get('revision') === 'eq.1'
       const { rows } = await asUser(db, owner, (tx) => tx.query(
-        'select * from public.' + table + ' order by ' + order + ' limit $1 offset $2', [limit, offset]))
+        'select ' + (originLookup ? 'record_id,saved_at' : '*') + ' from public.' + table +
+        (originLookup ? ' where revision = 1' : '') + ' order by ' + order + ' limit $1 offset $2', [limit, offset]))
       return route.fulfill({ json: rows })
     }
     throw new Error('Unexpected request to ' + url.pathname)
@@ -415,7 +420,7 @@ try {
   await page.getByText('Historial parcial', { exact: false }).waitFor()
   const graph = page.getByRole('img', { name: 'Evolución del bankroll' })
   assert.ok((await graph.boundingBox()).width > 250)
-  assert.match(await graph.locator('path').getAttribute('d'), /^M 10 [\d.]+ H [\d.]+ V /)
+  assert.ok(await graph.locator('ellipse[data-point]').count() > 0)
   await page.getByRole('button', { name: 'Beneficio acumulado', exact: true }).click()
   await page.getByRole('img', { name: 'Beneficio acumulado de juego' }).tap()
   await page.getByLabel('Saldo real (USD)').fill('66')
@@ -424,6 +429,65 @@ try {
   await page.getByRole('button', { name: 'Configuración', exact: true }).last().click()
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
   await page.getByRole('heading', { name: 'Acceso privado' }).waitFor()
+  await phone.close()
+  await desktop.close()
+  await db.close()
+  db = await createTestDatabase({ seedLegacy: false })
+  const seed = [{ kind: 'settings', payload: { opening: 1000 } }, ...financeFixture(dayAt())]
+  for (const { kind, payload } of seed.toReversed()) await asUser(db, owner, (tx) => saveRecord(tx, {
+    p_kind: kind, p_payload: payload, p_id: randomUUID(), p_mutation: randomUUID(), p_revision: 0,
+  }))
+  for (const mobile of [true, false]) {
+    const resolution = mobile ? 390 : 1366
+    const context = await browser.newContext({ viewport: { width: resolution, height: 900 }, hasTouch: mobile, isMobile: mobile, serviceWorkers: 'block' })
+    await mock(context)
+    const tab = await context.newPage()
+    tab.setDefaultTimeout(12000)
+    await signIn(tab)
+    await tab.getByRole('button', { name: /Ver detalle/ }).click()
+    await tab.getByRole('button', { name: 'Hoy', exact: true }).click()
+    const intraday = tab.getByRole('img', { name: 'Evolución del bankroll' })
+    const values = (node) => node.locator('[data-point]').evaluateAll((points) => points.map((point) => Number(point.dataset.point)))
+    assert.deepEqual(await values(intraday), fixtureBalances)
+    assert.match(await intraday.locator('path').getAttribute('d'), /^M [\d.]+ [\d.]+(?: L [\d.]+ [\d.]+){6}$/)
+    const bounds = await intraday.boundingBox()
+    if (mobile) await intraday.tap({ position: { x: bounds.width / 6, y: bounds.height / 2 } })
+    else await tab.mouse.move(bounds.x + bounds.width / 6, bounds.y + bounds.height / 2)
+    await tab.getByTestId('finance-selection').getByText('Depósito · +$5.00').waitFor()
+    await tab.getByText('Consultar operación del punto').click()
+    await tab.getByRole('button', { name: 'Abrir registro', exact: true }).click()
+    assert.equal(await form(tab).getByLabel('Hora efectiva (CDMX, opcional)', { exact: true }).inputValue(), '09:00')
+    await form(tab).getByRole('button', { name: 'Cancelar' }).click()
+    const scrubber = tab.getByRole('slider', { name: 'Explorar puntos de la gráfica' })
+    await scrubber.focus()
+    await scrubber.press('End')
+    await tab.getByTestId('finance-selection').getByText('$32.26', { exact: true }).waitFor()
+    if (screenshots) {
+      await mkdir(screenshots, { recursive: true })
+      await scrubber.blur()
+      const panel = tab.locator('.capital-panel')
+      await panel.evaluate((node) => node.scrollIntoView({ block: 'start' }))
+      const box = await panel.boundingBox()
+      const top = Math.round(box.y + await tab.evaluate(() => window.scrollY))
+      await tab.screenshot({ path: join(screenshots, 'Diego-0.5-bankroll-' + resolution + '.png'),
+        fullPage: true, clip: { x: 0, y: top, width: resolution, height: Math.ceil(box.height) } })
+    }
+    await inspect(tab, 'intraday-' + resolution)
+    await tab.getByRole('button', { name: 'Por torneo cerrado' }).click()
+    assert.deepEqual((await values(intraday)).slice(1), fixtureBalances.slice(2))
+    await tab.getByRole('button', { name: 'Por día', exact: true }).click()
+    assert.deepEqual(await values(intraday), [3226])
+    assert.equal(await intraday.locator('path').count(), 0)
+    await tab.getByRole('button', { name: 'Beneficio acumulado', exact: true }).click()
+    const profit = tab.getByRole('img', { name: 'Beneficio acumulado de juego' })
+    assert.deepEqual(await values(profit), [1726])
+    await tab.getByLabel('Saldo real (USD)').fill('32.26')
+    await tab.getByText('Los saldos coinciden', { exact: true }).waitFor()
+    await tab.getByRole('button', { name: 'Depósitos', exact: true }).click()
+    const history = tab.getByRole('heading', { name: 'Historial financiero' }).locator('..').locator('..')
+    await history.getByText(/Depósito · Saldo/).waitFor()
+    await context.close()
+  }
   assert.deepEqual(errors, [])
   console.log('Chromium: pantallas móvil/escritorio, acceso, flujos, persistencia en PostgreSQL local, sincronización entre perfiles, offline, 503, exportaciones y PWA pasan.')
 } finally {

@@ -263,7 +263,11 @@ export function Lab({ records, legacy, open, scope, initialView, settings, saveS
       {view === 'training' && (exercise ? <Card title="Ejercicio con tu mano" className="full-width" icon="lab">
         <HandBuilder fromStart key={exercise.id} value={exercise.payload.detail} renderAnalysis={showAnalysis}
           update={(detail) => setExercise({ ...exercise, payload: { ...exercise.payload, detail } })} />
-        <div className="button-row"><button onClick={() => { setExercise(null); setView('library') }}>Cerrar ejercicio</button></div>
+        <div className="button-row">
+          <button onClick={() => open('hand', { existing: hands.find(({ id }) => id === exercise.id),
+            afterSave: () => { setExercise(null); setView('library') } })}>Editar mano guardada</button>
+          <button onClick={() => { setExercise(null); setView('library') }}>Cerrar ejercicio</button>
+        </div>
       </Card> : <Academy {...{ scope, settings, saveSettings, settingsPending }} training />)}
       {view === 'calculators' && <div className="full-width">
         <nav className="section-nav" aria-label="Calculadoras de Hold’em">

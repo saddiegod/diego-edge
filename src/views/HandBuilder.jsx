@@ -9,7 +9,8 @@ const initialHand = (cards = []) => ({ players: [{ ...emptySeat(), cards: [cards
 export function HandBuilder({ value, update, fromStart = false, renderAnalysis, initialCards }) {
   const [raise, setRaise] = useState('')
   const [error, setError] = useState('')
-  const [index, setIndex] = useState(fromStart ? 0 : null)
+  const [index, setIndex] = useState(() => fromStart
+    ? Math.max(0, value?.actions.findIndex((action) => action.seat === value.hero) ?? 0) : null)
   const [showResult, setShowResult] = useState(false)
   const [past, setPast] = useState([])
   const [future, setFuture] = useState([])
