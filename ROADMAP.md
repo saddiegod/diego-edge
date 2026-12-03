@@ -73,3 +73,9 @@ Academia, bienestar y agenda conservan sus funciones. Se pospone el póker virtu
 - Inicio y Estadísticas incorporan una curva independiente por torneo y una vista diaria. Comparación por modalidad, filtros y posiciones con cobertura explícita.
 - El cierre y el alta conservan los registros anteriores. El orden del día y el origen del field son campos opcionales del mismo JSON.
 - Importación manual de CSV evaluada y aplazada. Un futuro importador requerirá mapeo de columnas, vista previa, validación, detección de duplicados, confirmación y reporte por fila. Las capturas agregadas no contienen los registros para reconstruir el historial.
+
+## 0.7
+
+- Importación de prueba de múltiples TXT y ZIP, vista editable, conciliación por identificador más plataforma, revisión de coincidencias manuales e historial reversible.
+- Se reutilizan el libro financiero, las estadísticas y la gráfica en un espacio aislado con datos sintéticos.
+- Pendiente la autorización de GGPoker para el alcance específico de importación personal desde PokerCraft. Cualquier futura activación requiere revisar también el alcance del almacenamiento y la sincronización. El importador de prueba funciona localmente.

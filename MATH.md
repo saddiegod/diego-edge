@@ -57,3 +57,9 @@ Referencias: Michael Acevedo, *Modern Poker Theory*, «Pot Odds and Outs», «St
 - Los días se ordenan por fecha efectiva de resultado, con el día del torneo como respaldo. Dentro de un día, se preserva el orden relativo de las horas conocidas. Donde falta hora se utiliza el orden de alta verificable o un ID estable, según disponibilidad. El orden asignado manualmente tiene prioridad en ese día. Cambiar una nota o un importe no modifica la hora original. La vista diaria suma el neto de cada fecha con el mismo origen en cero.
 - Posición relativa = posición ÷ field. Rivales superados = (field − posición) ÷ (field − 1). El segundo cálculo exige un field de al menos dos. Se omiten posiciones inválidas. El porcentaje de victorias usa torneos con posición válida. El porcentaje de mesas finales usa los resultados con confirmación explícita positiva o negativa.
 - Los intervalos de posición relativa son (0%, 1%], (1%, 5%], (5%, 10%], (10%, 25%], (25%, 50%] y (50%, 100%]. Las frecuencias de top son acumulativas. El drawdown es la mayor caída entre un máximo acumulado anterior y un punto posterior de la secuencia.
+
+## Importación de prueba 0.7
+
+- El buy-in de la muestra suma 92 centavos de entrada y 8 de comisión. Dos entradas cuestan $2.00 e incluyen $0.16 de comisión. El premio individual es $0.00. El neto en efectivo es −$2.00 y el ROI en efectivo, −100%.
+- Posición relativa = 80 ÷ 494 = 16.19%. Rivales superados = (494 − 80) ÷ (494 − 1) = 83.98%. El resultado se contabiliza como un torneo y dos entradas.
+- El premio individual se toma de las líneas que identifican al jugador o resumen sus cobros. Se ignora la bolsa global. T$, tickets y premios no monetarios se conservan con su clasificación original y no incrementan el saldo USD. Un premio en otra moneda requiere un importe USD confirmado para poder calcular el neto en dólares.

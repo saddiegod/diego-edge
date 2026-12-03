@@ -72,3 +72,11 @@ Base auditada: `bc6fcee` en `saddiegod/diego-edge`.
 - Los datos nuevos de secuencia, field y preferencias se guardan en campos opcionales del JSON existente. La fecha de edición no interviene en el orden. Se utiliza la primera revisión financiera como respaldo de alta.
 - Un torneo archivado con resultado financiero confirmado sigue contabilizado. Una anulación se excluye. Registros heredados sin desglose suficiente siguen consultables en el historial anterior.
 - La referencia de PokerCraft orientó la densidad y el eje por torneo. Los importes y el historial de las capturas del usuario no se importaron.
+
+## Decisiones de 0.7
+
+- La [política de seguridad de la red GGPoker](https://ggpoker.com/network/security-ecology-policy/), apartados 7.2 y 7.3, restringe la importación de historiales mediante terceros y el acceso de terceros a resultados de PokerCraft. La vista de prueba rechaza los archivos sin la marca sintética. El TXT real sirvió para reconocer nombres y estructura de campos.
+- El navegador procesa los archivos con un máximo por selección de 100 archivos, 4 MB de contenido y 64 KB por TXT. Se almacenan filas normalizadas, no los archivos. El saldo, los registros y la curva del sandbox no se vinculan al historial personal.
+- Una fecha de inicio del archivo se conserva como fecha local declarada. La hora se guarda sin inferir zona horaria ni fin del torneo. La clasificación ausente permanece vacía.
+- Cada lote se aplica en una transacción local y se identifica por plataforma e ID original. Una coincidencia con un registro manual requiere confirmación. Las reversiones anulan altas nuevas o restauran las versiones anteriores y se rechazan si una revisión posterior afectó el lote.
+- Sin cambios en las tablas, la configuración de Supabase o producción.

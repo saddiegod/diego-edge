@@ -69,3 +69,9 @@ El Preview reutiliza la configuración de la 0.3. Esta versión no requiere migr
 En **Inicio** o **Sesiones → Estadísticas**, elige **Por torneo** o **Por día**. Rendimiento mide el neto de torneos cerrados. El saldo, los depósitos y los retiros se consultan en **Bankroll**.
 
 Al registrar un torneo selecciona primero la modalidad y después el buy-in. Configura los valores recordados de cada juego en **Preferencias → Registro y calendario → Preferencias por modalidad**. Para corregir la secuencia de un torneo, abre el punto y usa **Fecha y hora del resultado → Orden de este torneo en el día**.
+
+## diego. 0.7
+
+**Inicio → Importar torneos** o **Sesiones → Importar torneos** abre una prueba aislada. Usa **Cargar ejemplos** o descarga el ZIP sintético y selecciónalo. Selecciona los registros, edita los campos que lo necesiten y confirma el lote. La pantalla muestra el bankroll y el rendimiento correspondientes a la prueba.
+
+La importación admite TXT UTF-8 y ZIP con resúmenes sintéticos identificados por la cabecera `DIEGO-SYNTHETIC v1`. El historial se guarda en el navegador y cada lote puede revertirse si sus registros no han cambiado después. Los archivos oficiales de PokerCraft y la escritura en el historial personal permanecen deshabilitados.

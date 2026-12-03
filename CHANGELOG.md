@@ -53,3 +53,9 @@
 - Modalidad como clasificación principal y preferencias de formato, velocidad y plataforma por juego.
 - Comparación por modalidad, posición relativa, rivales superados, distribución, metas top y cobertura de cada métrica.
 - Orden manual por día y edición directa desde los puntos. Sin migraciones.
+
+## diego. 0.7
+
+- Importación masiva en modo de prueba desde TXT o ZIP con vista editable y comprobación de duplicados.
+- Cálculos de coste, comisiones, resultados de efectivo y posiciones con separación de T$ y tickets.
+- Confirmación y reversión de lotes locales. Importación de archivos oficiales deshabilitada.

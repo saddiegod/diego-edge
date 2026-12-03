@@ -57,3 +57,10 @@ Se usa mouse a 1366 px y toque emulado a 390 px. La suite usa las mismas políti
 La muestra de ocho torneos del mismo día y sin hora produce, en dólares, 0.00, −1.00, −1.50, +1.50, −1.00, +7.00, +6.00, +5.75 y +17.26. El saldo final con $10 de capital y $5 de depósito es $32.26. La prueba usa datos ficticios en PostgreSQL local.
 
 Se verifican 0, 1, 8, 100 y 2,249 registros, límites de posiciones, empates de hora, orden manual, historial sin hora, filtros y separación de depósitos. El navegador comprueba la serie completa de 2,249 registros paginados y la exploración de los últimos 100. Las capturas e interacciones se prueban en Chromium a 390 y 1366 px con zonas horarias de dispositivo distintas. Safari físico queda pendiente.
+
+## diego. 0.7
+
+- Muestra sintética con los mismos campos del resumen de referencia. Comprueba un torneo, dos entradas, inversión de $2.00, comisión de $0.16, neto de −$2.00, ROI de −100%, posición relativa de 16.19% y rivales superados de 83.98%. La serie tiene dos puntos contando el origen.
+- Casos de Hold’em, PLO, Short Deck, Bounty Hunters, T$, tickets, líneas discrepantes, campos ausentes, bolsa global, archivo sin marca y ZIP inválido o sobredimensionado.
+- Duplicado por plataforma e ID canónico, actualización idéntica sin aplicar cambios, fusión manual confirmada, reversión de actualización y rechazo de reversión con revisiones posteriores.
+- Navegador con varios TXT, ZIP, edición, recarga del historial local y reversión. La cantidad de torneos de PostgreSQL no cambia al ejecutar la importación sintética.
