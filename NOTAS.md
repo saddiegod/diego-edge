@@ -56,3 +56,12 @@ Base auditada: `bc6fcee` en `saddiegod/diego-edge`.
 - Replay guarda un borrador por cuenta en el navegador. Las fichas enteras son la representación persistida del constructor. La vista BB divide por la ciega grande y admite importes que equivalen a fichas enteras. La vista de análisis de una mano guardada permite experimentar sin guardar esas ediciones.
 - Equity y EV se aplican a una decisión heads-up. Los rangos son supuestos de la persona que estudia. ICM sigue como calculadora independiente. Hace falta la distribución de premios y stacks del torneo. Los archivos, supuestos temporales y borradores de Replay permanecen en el dispositivo.
 - El bankroll y las estadísticas contabilizan cambios cuando la escritura se confirma. Si estás sin conexión, la cola conserva los cambios hasta el siguiente intento.
+
+## Decisiones de 0.5
+
+- `financialHistory` de 0.4 reducía todas las operaciones del día a un cierre. El SVG unía esos cierres con instrucciones horizontales y verticales. Por eso seis operaciones de un mismo día podían verse como un único salto.
+- Los campos opcionales `effectiveTime`, `resultDay`, `resultTime` y `registeredAt` se guardan en el JSON de la fila. El esquema y las políticas existentes los admiten. No se requiere migración ni aplicación de SQL.
+- La fecha de alta capturada por el cliente, o la fecha de primera revisión del servidor como respaldo, se muestra separada de la fecha efectiva. Una edición no se convierte en fecha de alta. El timestamp del ID histórico identifica un registro, pero no asigna una fecha efectiva. Un movimiento sin fecha efectiva conserva su efecto en el saldo y se lista sin posición en la serie. Las operaciones posteriores al periodo también se indican.
+- El saldo, las métricas y el historial moderno comparten el mismo libro de operaciones. Los torneos modernos archivados permanecen en el saldo. Se conserva la exclusión anterior de los registros heredados archivados. Se excluyen anulaciones. Las filas heredadas pueden consultarse en el historial sin edición directa.
+- La vista por torneo conserva el contexto del saldo completo y muestra únicamente los puntos que contienen resultados de torneos confirmados. En un empate de hora o un cierre sin orden conocido, el detalle conserva todas las operaciones del grupo.
+- Se mantienen el flujo rápido de importe, formato y guardar, el motor retrospectivo y la protección del Preview. El acceso y la sincronización con datos reales de la cuenta se validan desde una sesión autorizada.

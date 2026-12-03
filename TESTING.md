@@ -45,3 +45,9 @@ Validación completada en Chromium a 390 y 1366 px mediante `npm run test:browse
 - Cálculos contrastados con casos manuales descritos en `MATH.md`. Incluye enumeración exacta, simetría de Monte Carlo con semilla fija, bloqueadores, rangos ponderados y bote disputable ante un all-in mayor que el stack.
 - Navegador a 390 y 1366 px. Incluye gráficas, historial parcial, conciliación, formulario compacto, resultados parciales, Sin cobro con bounties, borrador tras recarga, cambio de unidad, análisis en worker y biblioteca. El dispositivo de prueba móvil es una emulación de Chromium.
 - Se conservan las pruebas de aislamiento por RLS, conflictos de revisión, exportación y restauración en PostgreSQL local, dos perfiles de navegador, uso sin conexión y PWA. La base alojada y un iPhone físico quedan pendientes de aceptación.
+
+## diego. 0.5
+
+El escenario de seis movimientos se ejecuta en otra base PostgreSQL local creada por la suite. El saldo pasa por 10.00, 15.00, 14.00, 13.50, 21.50, 19.00 y 32.26 USD. El beneficio es 17.26 USD. La prueba exige siete puntos en la serie con apertura, cinco resultados en la vista de torneos y un punto en la vista diaria. También abre el depósito desde su punto y concilia el saldo.
+
+Se usa mouse a 1366 px y toque emulado a 390 px. La suite usa las mismas políticas RLS, escritura por RPC, revisiones y restauración local. Las pruebas de dominio abarcan fechas y horas desconocidas, simultaneidad, edición retroactiva, zonas horarias, saldos negativos, periodos vacíos, cientos de puntos y registros anulados o archivados.

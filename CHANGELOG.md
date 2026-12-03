@@ -39,3 +39,10 @@
 - Formulario rápido de torneos reducido a importe y formato visible. Cierre de resultados parciales y pendientes sin perder bounties.
 - Replay incorpora borradores locales, paneles, unidades BB y reversión de cambios. Biblioteca con favoritos, revisiones y aprendizajes.
 - Análisis retrospectivo de decisiones con rangos ponderados, bloqueadores y motor de equity en un worker. Sin cambios de esquema en Supabase.
+
+## diego. 0.5
+
+- Serie financiera por movimiento, torneo cerrado o día, con líneas rectas, ejes, periodos y detalle accesible.
+- Historial filtrable y horas efectivas opcionales. Fecha de alta separada de la edición y tratamiento explícito de los datos históricos incompletos.
+- Totales de bankroll unificados, resultado financiero separado del beneficio de juego, conciliación y diseño más compacto.
+- Acceso directo a la primera decisión en Replay y al editor de la mano guardada. Sin cambios de esquema ni de producción.

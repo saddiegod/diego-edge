@@ -60,3 +60,10 @@ Producción sigue sujeta a la verificación y aprobación del corte.
 | Análisis | Datos de la decisión, pot odds, SPR, equity, EV, outs y selector 13×13 | Equity multiway, ICM enlazado a datos completos del torneo y reglas excepcionales de sala |
 
 Academia, bienestar y agenda conservan sus funciones. Se pospone el póker virtual.
+
+## 0.5
+
+- Entregado el historial financiero por movimiento, por torneo cerrado y por día. El periodo Hoy permite consultar operaciones fechadas con hora de CDMX.
+- Registro y fecha efectiva separados. Para registros anteriores, se consulta la primera revisión financiera cuando existe. No se actualizan ni se rellenan fechas antiguas.
+- Replay abre el análisis en la primera decisión registrada del héroe y permite abrir el editor de la mano guardada. Continúan los borradores locales y las referencias del video sincronizadas con la mano.
+- Pendientes la comprobación en un iPhone físico y la reconstrucción manual de horas históricas cuando el usuario pueda verificarlas.
