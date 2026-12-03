@@ -1,6 +1,6 @@
 import { VisualCard } from './VisualCards.jsx'
 import { TournamentFields } from './TournamentFields.jsx'
-import { GAMES, parseQuickPrices, quickPrices, tournamentTitle } from '../domain/tournaments.js'
+import { GAMES, SPEEDS, parseQuickPrices, quickPrices, tournamentTitle } from '../domain/tournaments.js'
 import { HandBuilder } from './HandBuilder.jsx'
 import { validateDraft } from '../domain/handReplay.js'
 import { useRef, useState } from 'react'
@@ -37,8 +37,11 @@ function SessionFields({ item, reviewing }) {
     <div className="form-grid">
       <TextField label="Inicio · hora de CDMX" name="start" type="datetime-local" required defaultValue={item.startedAt ? dateTimeAt(item.startedAt) : defaultStart} />
       <TextField label="Fin · hora de CDMX" name="end" type="datetime-local" defaultValue={item.endedAt ? dateTimeAt(item.endedAt) : ''} />
-      <TextField label="Minutos de pausa" name="breaks" type="number" min="0" max="10080" defaultValue={item.breakMinutes ?? ''} />
       <MoneyField label="Resultado de cash (USD, con signo)" name="cashResult" min={undefined} defaultValue={dollarsInput(item.cashResult)} />
+    </div>
+    <details className="disclosure"><summary>Detalles adicionales</summary>
+      <div className="form-grid">
+      <TextField label="Minutos de pausa" name="breaks" type="number" min="0" max="10080" defaultValue={item.breakMinutes ?? ''} />
       <TextField label="Concentración inicial (1–5)" name="initialFocus" type="number" min="1" max="5" defaultValue={item.initialFocus ?? ''} />
       <TextField label="Concentración final (1–5)" name="finalFocus" type="number" min="1" max="5" defaultValue={item.finalFocus ?? ''} />
       <TextField label="Disciplina (1–5)" name="discipline" type="number" min="1" max="5" defaultValue={item.discipline ?? ''} />
@@ -47,6 +50,7 @@ function SessionFields({ item, reviewing }) {
     <p className="muted">{item.fromTimer ? 'El cronómetro registró intervalos exactos. Se conservan si mantienes las horas y pausas.' :
       'Los resultados de torneos se registran por separado. Usa el campo de efectivo únicamente para cash.'}</p>
     <Field label="Notas"><textarea name="note" maxLength="4000" defaultValue={item.note} /></Field>
+    </details>
     <details className="disclosure" open={reviewing || undefined}><summary>Evaluación posterior</summary>
       <p className="muted">Escalas personales de 1 a 5. Evalúa el proceso, con independencia del saldo.</p>
       <div className="form-grid">
@@ -100,28 +104,32 @@ function ListField({ label, name, choices, defaultValue, required }) {
     <datalist id={'field-' + name}>{choices.map((choice) => <option key={choice} value={choice} />)}</datalist></>
 }
 
-function collectTournament(form, item, templateOnly, finishing) {
+function collectTournament(form, item, templateOnly, finishing, partial) {
   const has = (name) => form.has(name)
+  if (has('buyIn') && !valueOf(form, 'buyIn')) throw new Error('Elige un buy-in o escribe otro importe.')
   const buyIn = has('buyIn') ? centsFrom(valueOf(form, 'buyIn')) : item.buyIn
   const rake = has('rake') ? centsFrom(valueOf(form, 'rake'), { optional: true }) : item.rake
   if (rake != null && rake > buyIn) throw new Error('La comisión incluida no puede superar el buy-in.')
   const template = Object.fromEntries(['title', 'platform', 'game', 'format', 'speed'].map((key) => [key, has(key) ? valueOf(form, key) : item[key]]))
   if (!template.platform || !template.game || !template.format) throw new Error('Completa plataforma, modalidad y formato.')
-  template.title ||= tournamentTitle(template.format, buyIn)
+  template.title ||= tournamentTitle(template.format, template.game, buyIn)
   if (templateOnly) return { ...item, ...template, buyIn, rake, favorite: has('favorite'), order: optionalWhole(form, 'order', 1, 9999) }
-  const completed = has('completed')
+  const completed = has('completed') && !partial
+  const optionalAmount = (name) => has(name) ? centsFrom(valueOf(form, name), { optional: true }) : item[name] ?? null
+  const prize = optionalAmount('prize')
+  if (completed && prize == null) throw new Error('Registra el premio ordinario o elige «Sin cobro». Si aún lo desconoces, guarda como pendiente.')
   const fieldSize = optionalWhole(form, 'fieldSize', 1, 1000000)
   const templateId = has('templateId') ? valueOf(form, 'templateId') || null : item.templateId ?? null
   return {
     ...item, ...template, buyIn, rake, completed, fieldSize, templateId,
     templateUsedAt: templateId !== item.templateId && templateId ? new Date().toISOString() : item.templateUsedAt ?? null,
     archived: finishing ? Boolean(item.archived) : has('archived'),
-    finalTable: completed && valueOf(form, 'finalTable') ? valueOf(form, 'finalTable') === 'true' : null,
+    finalTable: has('finalTable') ? valueOf(form, 'finalTable') ? valueOf(form, 'finalTable') === 'true' : null : item.finalTable ?? null,
     day: has('day') ? requireDay(valueOf(form, 'day')) : item.day,
     reentries: optionalWhole(form, 'reentries', 0, 200) ?? 0, addOns: has('addOns') ? amountOf(form, 'addOns') : item.addOns,
-    place: completed ? optionalWhole(form, 'place', 1, fieldSize ?? 1000000) : null,
-    prize: completed ? amountOf(form, 'prize') : null, bounty: completed ? amountOf(form, 'bounty') : null,
-    otherPrizes: completed ? amountOf(form, 'otherPrizes') : null,
+    place: has('place') ? optionalWhole(form, 'place', 1, fieldSize ?? 1000000) : item.place ?? null,
+    prize, bounty: optionalAmount('bounty') ?? (completed ? 0 : null),
+    otherPrizes: optionalAmount('otherPrizes') ?? (completed ? 0 : null),
     duration: has('duration') ? optionalWhole(form, 'duration', 1, 10080) : item.duration,
     sessionId: has('sessionId') ? valueOf(form, 'sessionId') || null : item.sessionId,
     note: valueOf(form, 'note'),
@@ -155,6 +163,9 @@ function PreferenceFields({ item }) {
         <TextField name="defaultPlatform" label="Plataforma predeterminada" maxLength="100" defaultValue={item.defaultPlatform ?? ''} placeholder="Usar la última" />
         <Field label="Modalidad predeterminada"><select name="defaultGame" defaultValue={item.defaultGame ?? ''}>
           <option value="">Usar la última</option>{GAMES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select></Field>
+        <Field label="Velocidad predeterminada"><select name="defaultSpeed" defaultValue={item.defaultSpeed ?? ''}>
+          <option value="">Usar la última</option>{SPEEDS.map((speed) => <option key={speed}>{speed}</option>)}
         </select></Field>
         <Field label="Vista inicial de agenda"><select name="calendarView" defaultValue={item.calendarView ?? 'week'}>
           <option value="week">Semana</option><option value="day">Día</option>
@@ -267,7 +278,7 @@ const collectors = {
   settings(form, item) {
     const hours = valueOf(form, 'hours')
     return { ...item, buyIns: parseQuickPrices(valueOf(form, 'buyIns')), defaultPlatform: valueOf(form, 'defaultPlatform') || null,
-      defaultGame: valueOf(form, 'defaultGame') || null, calendarView: valueOf(form, 'calendarView'), textSize: valueOf(form, 'textSize'),
+      defaultGame: valueOf(form, 'defaultGame') || null, defaultSpeed: valueOf(form, 'defaultSpeed') || null, calendarView: valueOf(form, 'calendarView'), textSize: valueOf(form, 'textSize'),
       opening: centsFrom(valueOf(form, 'opening'), { optional: true }),
       reserve: amountOf(form, 'reserve'), pauseUntil: valueOf(form, 'pauseUntil') ? requireDay(valueOf(form, 'pauseUntil')) : null, moneyLimit: centsFrom(valueOf(form, 'moneyLimit'), { optional: true }), limit: hours ? Number(hours) * 60 : null,
       accent: valueOf(form, 'accent'), widgets: csvText(form, 'widgets') }
@@ -336,7 +347,7 @@ export function Editor({ kind, context, today, records, close, save, settings, a
     try {
       const form = new FormData(event.currentTarget)
       const payload = kind === 'tournament' || kind === 'template'
-        ? collectTournament(form, item, kind === 'template', context.finishing)
+        ? collectTournament(form, item, kind === 'template', context.finishing, event.nativeEvent.submitter?.value === 'partial')
         : kind === 'settings' && context.capitalOnly
           ? { ...item, opening: centsFrom(valueOf(form, 'opening')) }
           : collectors[kind](form, kind === 'hand' && detail ? { ...item, detail } : item)
@@ -422,7 +433,10 @@ export function Editor({ kind, context, today, records, close, save, settings, a
         }}>Quitar plantilla</button>}
         <button type="button" onClick={() => close(false)} disabled={working}>Cancelar</button>
         <button className="primary" type="submit" disabled={working}>{working ? 'Guardando…' : 'Guardar'}</button>
-        {context.finishing && <button type="submit" value="next" disabled={working}>Guardar y abrir siguiente</button>}</footer>
+        {context.finishing && <>
+          {!item.completed && <button type="submit" value="partial" disabled={working}>Guardar como pendiente</button>}
+          <button type="submit" value="next" disabled={working}>Guardar y abrir siguiente</button>
+        </>}</footer>
     </form>
   </Dialog>
 }

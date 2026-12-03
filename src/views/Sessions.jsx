@@ -77,7 +77,7 @@ function TournamentCalendar({ month, update, data }) {
   </details>
 }
 
-function TournamentList({ tournaments, templates, today, selectedSession, open, mode }) {
+function TournamentList({ tournaments, templates, sessions, historicCount, today, selectedSession, open, mode }) {
   const [platform, setPlatform] = useState('')
   const [modus, setModus] = useState('')
   const [format, setFormat] = useState('')
@@ -100,6 +100,15 @@ function TournamentList({ tournaments, templates, today, selectedSession, open, 
     (!buyIn || payload.buyIn === Number(buyIn)) && (!maxField || (payload.fieldSize != null && payload.fieldSize <= Number(maxField))))
   const selected = matches.map(({ payload }) => payload)
   const stats = tournamentStats(selected)
+  const bounties = selected.reduce((sum, row) => sum + (row.completed ? row.bounty ?? 0 : 0), 0)
+  const reentries = selected.reduce((sum, row) => sum + (row.reentries ?? 0), 0)
+  const relative = selected.map((row) => placementShare(row.place, row.fieldSize)).filter((share) => share != null)
+  const sessionIds = new Set(matches.map(({ payload }) => payload.sessionId).filter(Boolean))
+  const customFilters = platform || modus || format || speed || buyIn || maxField || sessionId
+  const matchingSessions = sessions.filter(({ id, payload }) => (!customFilters || sessionIds.has(id)) &&
+    (!from || payload.day >= from) && (!through || payload.day <= through))
+  const hours = mergedTime(matchingSessions.filter(({ payload }) => payload.endedAt).flatMap(({ payload }) => payload.intervals ?? [])) / 3600000
+  const hourly = customFilters ? null : coveredProfit(matchingSessions, matches).perHour
   const detailed = summarizeTournamentResults(selected)
   const finalTables = selected.filter((row) => row.completed && row.finalTable === true).length
   const knownTables = selected.filter((row) => row.completed && row.finalTable != null).length
@@ -144,10 +153,16 @@ function TournamentList({ tournaments, templates, today, selectedSession, open, 
       <div><span>ITM ordinario</span><strong>{percent(detailed.itm)}</strong></div>
       <div><span>Resultado</span><strong className={financialClass(stats.profit)}>{stats.completed ? usd(stats.profit, 'exceptZero') : '—'}</strong></div>
       <div><span>Inversión</span><strong>{usd(stats.invested)}</strong></div>
-      <div><span>Premios</span><strong>{usd(stats.awards)}</strong></div>
+      <div><span>Premios con bounties</span><strong>{usd(stats.awards)}</strong></div>
+      <div><span>Bounties</span><strong>{usd(bounties)}</strong></div>
+      <div><span>Posición relativa media</span><strong>{relative.length ? percent(relative.reduce((sum, share) => sum + share, 0) / relative.length) : '—'}</strong></div>
+      <div><span>Horas de sesiones cerradas</span><strong>{minutesLabel(hours * 60)}</strong></div>
+      <div><span>Beneficio por hora</span><strong>{hourly == null ? '—' : usd(hourly, 'exceptZero') + ' USD/h'}</strong></div>
     </div>
-    <p className="subtle-line">{stats.completed} torneos cerrados · {stats.entries} entradas cerradas · {stats.pending} pendientes
+    <p className="subtle-line">{selected.length} torneos · {stats.completed} cerrados · {stats.entries} entradas cerradas · {reentries} reentradas registradas · {stats.pending} pendientes
       {stats.completed > 0 && ' · ' + stats.wins + ' victorias · ' + finalTables + ' mesas finales (' + knownTables + ' confirmaciones)'}</p>
+    {historicCount > 0 && <p className="muted">{historicCount} registros históricos fuera de estas estadísticas. Consulta el historial en Sesiones.</p>}
+    {customFilters && <p className="muted">Las horas corresponden a sesiones vinculadas completas. El beneficio por hora se muestra con filtros de fecha para evitar atribuir horas de una sesión a un solo tipo de torneo.</p>}
     {stats.completed > 0 && <>
       <p className="muted">El ITM ordinario usa el premio principal. Con cualquier premio, incluidos bounties: {percent(stats.paidShare)}.</p>
       <details className="disclosure"><summary>Distribución y drawdown</summary>
@@ -176,7 +191,7 @@ function TournamentList({ tournaments, templates, today, selectedSession, open, 
           {item.place && item.fieldSize ? ' · ' + item.place + '/' + item.fieldSize : ''}
           {placement != null ? ' · superó al ' + percent(placement) : ''}</span></span>
         <strong className={financialClass(net)}>{net == null ? usd(cost) + ' expuestos' : usd(net, 'exceptZero')}</strong>
-      </button>{tournamentState(item) === 'pending' && <button className="text-button" onClick={() => open('tournament', { existing: record, finishing: true })}>Completar resultado</button>}</li>
+      </button>{!item.archived && <button className="text-button" onClick={() => open('tournament', { existing: record, finishing: true })}>{item.completed ? 'Editar resultado' : 'Completar resultado'}</button>}</li>
     })}</ul> : <Empty>Sin torneos para esta selección.</Empty>)}
   </Card>
 }
@@ -277,12 +292,12 @@ export function Sessions({ records, legacy, timer, today, open, settings, initia
       {view === 'pending' && <Card title="Completar resultados" className="full-width">
         {pending.length ? <ul className="plain-list">{pending.map((record) => <li key={record.id}>
           <button className="record-button" onClick={() => open('tournament', { existing: record, finishing: true })}>
-            <span><strong>{record.payload.title}</strong><span>{record.payload.day} · {record.payload.platform}</span></span>
-            <span>{usd(record.payload.buyIn)} · Completar</span>
+            <span><strong>{record.payload.title}</strong><span>{record.payload.day} · {record.payload.format} · Pendiente</span></span>
+            <span>{usd(record.payload.buyIn)}</span>
           </button>
         </li>)}</ul> : <Empty>No quedan resultados pendientes.</Empty>}
       </Card>}
-      {(view === 'tournaments' || view === 'stats') && <div className="full-width" id="tournament-list"><TournamentList mode={view} key={selectedSession ?? 'all'} {...{ tournaments, today, selectedSession, open }}
+      {(view === 'tournaments' || view === 'stats') && <div className="full-width" id="tournament-list"><TournamentList mode={view} key={selectedSession ?? 'all'} {...{ tournaments, today, selectedSession, open, sessions }} historicCount={historic.length}
         templates={records.filter(({ kind }) => kind === 'template')} /></div>}
       {view === 'sessions' && <Card className="full-width" title="Historial anterior" icon="note">
         {historic.length ? <details className="disclosure"><summary>Ver {historic.length} registros de póker</summary>

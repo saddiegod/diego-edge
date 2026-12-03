@@ -18,7 +18,7 @@ export function parseQuickPrices(value) {
   return prices
 }
 
-export const tournamentTitle = (format, buyIn) => format + ' · ' + usd(buyIn)
+export const tournamentTitle = (format, game, buyIn) => [format, GAMES.find(([key]) => key === game)?.[1] ?? game, usd(buyIn)].join(' · ')
 
 export function tournamentState(item) {
   if (item.archived) return 'archived'

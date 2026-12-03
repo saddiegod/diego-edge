@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { dateTimeAt } from '../domain/dates.js'
 import { dollarsInput, usd } from '../domain/finance.js'
-import { FORMATS, GAMES, SPEEDS, orderedTemplates, quickPrices } from '../domain/tournaments.js'
+import { FORMATS, GAMES, SPEEDS, orderedTemplates, quickPrices, tournamentState } from '../domain/tournaments.js'
 import { Field, MoneyField, TextField } from './ui.jsx'
 
 function Choice({ label, name, options, value, onChange, custom = false }) {
@@ -44,8 +44,11 @@ function ResultFields({ item }) {
       <Field label="Mesa final"><select name="finalTable" defaultValue={item.finalTable == null ? '' : String(item.finalTable)}>
         <option value="">Sin confirmar</option><option value="true">Sí</option><option value="false">No</option>
       </select></Field>
-      <MoneyField label="Otros premios (USD)" name="otherPrizes" defaultValue={dollarsInput(item.otherPrizes)} />
+
     </div>
+    <details className="disclosure"><summary>Otros premios</summary>
+      <MoneyField label="Otros premios (USD)" name="otherPrizes" defaultValue={dollarsInput(item.otherPrizes)} />
+    </details>
   </>
 }
 
@@ -57,10 +60,13 @@ export function TournamentFields({ item, today, sessionRows, templateRows, templ
   const [title, setTitle] = useState(item.title ?? '')
   const [game, setGame] = useState(item.game ?? settings.defaultGame ?? previous?.game ?? GAMES[0][0])
   const [format, setFormat] = useState(item.format ?? previous?.format ?? 'Classic')
-  const [speed, setSpeed] = useState(item.speed ?? previous?.speed ?? 'Regular')
+  const [speed, setSpeed] = useState(item.speed ?? settings.defaultSpeed ?? previous?.speed ?? 'Regular')
   const [platform, setPlatform] = useState(item.platform ?? settings.defaultPlatform ?? previous?.platform ?? 'GGPoker')
   const [rake, setRake] = useState(dollarsInput(item.rake))
   const [completed, setCompleted] = useState(Boolean(item.completed))
+  const [allFormats, setAllFormats] = useState(false)
+  const formatShortlist = [...new Set(['Classic', 'Bounty Hunters', previous?.format || 'Mystery Battle Royale'])]
+  const formats = (allFormats || editing || templateOnly ? FORMATS : [...new Set([...formatShortlist, format].filter(Boolean))]).map((value) => [value, value])
   const available = orderedTemplates(templateRows, tournamentRows)
   const usedIds = [...new Set(tournamentRows.map(({ payload }) => payload.templateId))].filter(Boolean).slice(0, 4)
   const recent = usedIds.map((id) => templateRows.find((row) => row.id === id)).filter(Boolean)
@@ -78,17 +84,17 @@ export function TournamentFields({ item, today, sessionRows, templateRows, templ
   }
 
   if (finishing) return <>
-    <div className="result-identity"><strong>{item.title}</strong><span>{usd(item.buyIn)} · {item.day}</span></div>
+    <div className="result-identity"><strong>{item.title}</strong><span>{usd(item.buyIn)} · {item.day} · {item.format} · {tournamentState(item) === 'completed' ? 'Completado' : 'Pendiente'}</span></div>
     <input type="hidden" name="completed" value="true" />
     <ResultFields item={item} />
     <EntryCounter initial={item.reentries} />
-    <Field label="Notas (opcional)"><textarea name="note" maxLength="4000" defaultValue={item.note} /></Field>
+    <details className="disclosure"><summary>Notas</summary><Field label="Notas (opcional)"><textarea name="note" maxLength="4000" defaultValue={item.note} /></Field></details>
   </>
 
   return <>
     {!templateOnly && !editing && available.length > 0 && <div>
       {recent.length > 0 && <fieldset className="selection-field"><legend>Recientes</legend>{templateButtons(recent)}</fieldset>}
-      {otherTemplates.length > 0 && <details className="disclosure" open={otherTemplates.some(({ payload }) => payload.favorite) || undefined}>
+      {otherTemplates.length > 0 && <details className="disclosure" open={recent.length === 0 && otherTemplates.some(({ payload }) => payload.favorite) || undefined}>
         <summary>Plantillas y favoritas</summary>{templateButtons(otherTemplates)}
       </details>}
     </div>}
@@ -103,12 +109,15 @@ export function TournamentFields({ item, today, sessionRows, templateRows, templ
       {custom ? <MoneyField label="Buy-in por entrada con comisión (USD)" name="buyIn" value={buyIn}
         onChange={(event) => setBuyIn(event.target.value)} required /> : <input type="hidden" name="buyIn" value={buyIn} />}
     </fieldset>
-    <Choice label="Modalidad" name="game" options={GAMES} value={game} onChange={setGame} custom />
-    <Choice label="Formato" name="format" options={FORMATS.map((option) => [option, option])} value={format} onChange={setFormat} custom />
+    <Choice label="Formato" name="format" options={formats} value={format} onChange={setFormat} custom={allFormats || editing || templateOnly} />
+    {!editing && !templateOnly && <button type="button" className="text-button" aria-expanded={allFormats} onClick={() => setAllFormats(!allFormats)}>
+      {allFormats ? 'Menos formatos' : 'Más formatos'}
+    </button>}
     <details className="disclosure" open={editing || templateOnly || undefined}>
-      <summary>{templateOnly ? 'Preferencias de la plantilla' : 'Detalles opcionales'}</summary>
+      <summary>{templateOnly ? 'Preferencias de la plantilla' : 'Detalles adicionales'}</summary>
+      <Choice label="Modalidad" name="game" options={GAMES} value={game} onChange={setGame} custom />
       <div className="form-grid">
-        <TextField label="Nombre" name="title" value={title} placeholder="Automático: formato y buy-in" maxLength="120" onChange={(event) => setTitle(event.target.value)} />
+        <TextField label="Nombre" name="title" value={title} placeholder="Automático: formato, modalidad y buy-in" maxLength="120" onChange={(event) => setTitle(event.target.value)} />
         <TextField label="Plataforma" name="platform" value={platform} maxLength="100" onChange={(event) => setPlatform(event.target.value)} />
         <MoneyField label="Comisión incluida por entrada (USD)" name="rake" value={rake} onChange={(event) => setRake(event.target.value)} />
         {!templateOnly && <TextField label="Fecha" name="day" type="date" defaultValue={item.day ?? today} />}
@@ -135,5 +144,6 @@ export function TournamentFields({ item, today, sessionRows, templateRows, templ
         {completed && <ResultFields item={item} />}
       </>}
     </details>
+    {!templateOnly && !editing && <p className="subtle-line">{platform} · {GAMES.find(([key]) => key === game)?.[1] ?? game} · {speed} · {item.day ?? 'Hoy'}</p>}
   </>
 }
