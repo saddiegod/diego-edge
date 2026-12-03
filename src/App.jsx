@@ -13,10 +13,10 @@ import { activeRecords, weekTotals } from './domain/planning.js'
 import { Bankroll, Dashboard } from './views/Dashboard.jsx'
 import { Editor } from './views/Editors.jsx'
 import { Mental } from './views/Mental.jsx'
-import { Sessions } from './views/Sessions.jsx'
 import { useTimer } from './data/useTimer.js'
 import { Brand, Card, Dialog, Empty, Icon, PageHeading, TextField } from './views/ui.jsx'
 
+const Sessions = lazy(() => import('./views/Sessions.jsx').then(({ Sessions }) => ({ default: Sessions })))
 const Lab = lazy(() => import('./views/Lab.jsx').then(({ Lab }) => ({ default: Lab })))
 
 const NAVIGATION = [
@@ -312,9 +312,9 @@ function Workspace({ user, onError }) {
           {Object.keys(snapshot.errors).map((key) => <p key={key}>{({ sessions: 'Sesiones históricas', habits: 'Diario y hábitos anteriores', records: 'Registros de Diego', origins: 'Fechas de registro financiero' })[key]}</p>)}
           <button onClick={() => void workspace.refresh()}>Reintentar</button>
         </details>}
-        {page === 'home' && <Dashboard {...{ today, model, settings, rate, records, totals, navigate, open, startNow }} />}
+        {page === 'home' && <Dashboard origins={snapshot?.origins} {...{ today, model, settings, rate, records, totals, navigate, open, startNow }} />}
         {page === 'bankroll' && <Bankroll {...{ model, settings, open, rate, today }} />}
-        {page === 'sessions' && <Sessions key={subview ?? 'summary'} initialView={subview} records={records} legacy={snapshot?.sessions} timer={timer} today={today} open={open} settings={settings} />}
+        {page === 'sessions' && <Suspense fallback={<p className="notice" role="status">Abriendo Sesiones…</p>}><Sessions key={subview ?? 'summary'} initialView={subview} records={records} origins={snapshot?.origins} legacy={snapshot?.sessions} timer={timer} today={today} open={open} settings={settings} /></Suspense>}
         {page === 'lab' && <Suspense fallback={<p className="notice" role="status">Abriendo Laboratorio…</p>}><Lab key={subview ?? 'replay'} initialView={subview} saveSettings={(changes) => save('settings', { ...settings, ...changes }, currentSettings ?? { id: settingsId, revision: 0 })} settingsPending={pending.some((item) => item.p_id === settingsId)} {...{ settings }} scope={user.id} records={records} legacy={snapshot?.sessions} open={open} /></Suspense>}
         {page === 'mental' && <Mental records={records} habits={snapshot?.habits} {...{ today, settings, model, open }} />}
         {page === 'settings' && <Settings {...workspace} {...{ user, open, today, logout }} />}

@@ -1,7 +1,8 @@
-import { orderedTemplates, tournamentState } from '../domain/tournaments.js'
+import { gameLabel, orderedTemplates, tournamentHeading, tournamentState } from '../domain/tournaments.js'
 import { useEffect, useState } from 'react'
 import { addDays, dateTimeAt, dayLabel, mergedTime, minutesLabel, validDay } from '../domain/dates.js'
-import { coveredProfit, dollarsInput, financialClass, legacyDay, placementShare, summarizeTournamentResults, tournamentStats, tournamentTotals, usd } from '../domain/finance.js'
+import { coveredProfit, dollarsInput, financialClass, legacyDay, placementShare, summarizeTournamentResults, tournamentTotals, usd } from '../domain/finance.js'
+import { TournamentPerformance } from './TournamentPerformance.jsx'
 import { Card, Empty, Field, Icon, PageHeading } from './ui.jsx'
 
 const percent = (number) => number == null ? '—' : (number * 100).toFixed(1) + '%'
@@ -77,7 +78,7 @@ function TournamentCalendar({ month, update, data }) {
   </details>
 }
 
-function TournamentList({ tournaments, templates, sessions, historicCount, today, selectedSession, open, mode }) {
+function TournamentList({ tournaments, templates, selectedSession, open }) {
   const [platform, setPlatform] = useState('')
   const [modus, setModus] = useState('')
   const [format, setFormat] = useState('')
@@ -88,36 +89,20 @@ function TournamentList({ tournaments, templates, sessions, historicCount, today
   const [buyIn, setBuyIn] = useState('')
   const [maxField, setMaxField] = useState('')
   const [status, setStatus] = useState('active')
-  const [month, setMonth] = useState(today.slice(0, 7))
   const states = [
     ['Plataforma', 'platform', platform, setPlatform], ['Modalidad', 'game', modus, setModus],
     ['Formato', 'format', format, setFormat], ['Velocidad', 'speed', speed, setSpeed],
   ]
-  const matches = tournaments.filter(({ payload }) => (mode === 'stats' ||
-    (status === 'all' || (status === 'active' ? tournamentState(payload) !== 'archived' : tournamentState(payload) === status))) && (!platform || payload.platform === platform) &&
+  const matches = tournaments.filter(({ payload }) => (status === 'all' || (status === 'active' ? tournamentState(payload) !== 'archived' : tournamentState(payload) === status)) && (!platform || payload.platform === platform) &&
     (!modus || payload.game === modus) && (!format || payload.format === format) && (!speed || payload.speed === speed) &&
     (!sessionId || payload.sessionId === sessionId) && (!from || payload.day >= from) && (!through || payload.day <= through) &&
     (!buyIn || payload.buyIn === Number(buyIn)) && (!maxField || (payload.fieldSize != null && payload.fieldSize <= Number(maxField))))
-  const selected = matches.map(({ payload }) => payload)
-  const stats = tournamentStats(selected)
-  const bounties = selected.reduce((sum, row) => sum + (row.completed ? row.bounty ?? 0 : 0), 0)
-  const reentries = selected.reduce((sum, row) => sum + (row.reentries ?? 0), 0)
-  const relative = selected.map((row) => placementShare(row.place, row.fieldSize)).filter((share) => share != null)
-  const sessionIds = new Set(matches.map(({ payload }) => payload.sessionId).filter(Boolean))
-  const customFilters = platform || modus || format || speed || buyIn || maxField || sessionId
-  const matchingSessions = sessions.filter(({ id, payload }) => (!customFilters || sessionIds.has(id)) &&
-    (!from || payload.day >= from) && (!through || payload.day <= through))
-  const hours = mergedTime(matchingSessions.filter(({ payload }) => payload.endedAt).flatMap(({ payload }) => payload.intervals ?? [])) / 3600000
-  const hourly = customFilters ? null : coveredProfit(matchingSessions, matches).perHour
-  const detailed = summarizeTournamentResults(selected)
-  const finalTables = selected.filter((row) => row.completed && row.finalTable === true).length
-  const knownTables = selected.filter((row) => row.completed && row.finalTable != null).length
   return <Card title="Torneos" icon="chart" action={<button className="text-button" onClick={() => open('tournament')}>Registrar torneo</button>}>
     <details className="disclosure"><summary>Filtros y plantillas</summary>
-      {mode !== 'stats' && <Field label="Estado"><select value={status} onChange={(event) => setStatus(event.target.value)}>
+      <Field label="Estado"><select value={status} onChange={(event) => setStatus(event.target.value)}>
         <option value="active">Activos</option><option value="pending">Pendientes</option><option value="completed">Completados</option>
         <option value="archived">Archivados</option><option value="all">Todos</option>
-      </select></Field>}
+      </select></Field>
       <div className="form-grid">
         {states.map(([label, key, selected, setSelected]) => <Field label={label} key={key}>
           <select value={selected} onChange={(event) => setSelected(event.target.value)}>
@@ -147,56 +132,21 @@ function TournamentList({ tournaments, templates, sessions, historicCount, today
       {templates.length > 0 && <ul className="plain-list">{orderedTemplates(templates, tournaments).map((record) =>
         <li key={record.id}><button className="text-button" onClick={() => open('template', { existing: record })}>Editar {record.payload.title}{record.payload.favorite && ' · favorita'}</button></li>)}</ul>}
     </details>
-    {mode === 'stats' && <><div className="balance-breakdown small-stats">
-      <div><span>ROI</span><strong>{percent(stats.roi)}</strong></div>
-      <div><span>ABI</span><strong>{stats.abi == null ? '—' : usd(stats.abi)}</strong></div>
-      <div><span>ITM ordinario</span><strong>{percent(detailed.itm)}</strong></div>
-      <div><span>Resultado</span><strong className={financialClass(stats.profit)}>{stats.completed ? usd(stats.profit, 'exceptZero') : '—'}</strong></div>
-      <div><span>Inversión</span><strong>{usd(stats.invested)}</strong></div>
-      <div><span>Premios con bounties</span><strong>{usd(stats.awards)}</strong></div>
-      <div><span>Bounties</span><strong>{usd(bounties)}</strong></div>
-      <div><span>Posición relativa media</span><strong>{relative.length ? percent(relative.reduce((sum, share) => sum + share, 0) / relative.length) : '—'}</strong></div>
-      <div><span>Horas de sesiones cerradas</span><strong>{minutesLabel(hours * 60)}</strong></div>
-      <div><span>Beneficio por hora</span><strong>{hourly == null ? '—' : usd(hourly, 'exceptZero') + ' USD/h'}</strong></div>
-    </div>
-    <p className="subtle-line">{selected.length} torneos · {stats.completed} cerrados · {stats.entries} entradas cerradas · {reentries} reentradas registradas · {stats.pending} pendientes
-      {stats.completed > 0 && ' · ' + stats.wins + ' victorias · ' + finalTables + ' mesas finales (' + knownTables + ' confirmaciones)'}</p>
-    {historicCount > 0 && <p className="muted">{historicCount} registros históricos fuera de estas estadísticas. Consulta el historial en Sesiones.</p>}
-    {customFilters && <p className="muted">Las horas corresponden a sesiones vinculadas completas. El beneficio por hora se muestra con filtros de fecha para evitar atribuir horas de una sesión a un solo tipo de torneo.</p>}
-    {stats.completed > 0 && <>
-      <p className="muted">El ITM ordinario usa el premio principal. Con cualquier premio, incluidos bounties: {percent(stats.paidShare)}.</p>
-      <details className="disclosure"><summary>Distribución y drawdown</summary>
-        <div className="balance-breakdown small-stats">
-          <div><span>Mejor resultado</span><strong>{usd(detailed.best, 'exceptZero')}</strong></div>
-          <div><span>Peor resultado</span><strong>{usd(detailed.worst, 'exceptZero')}</strong></div>
-          <div><span>Drawdown máximo diario</span><strong>{usd(detailed.drawdown)}</strong></div>
-        </div>
-        <p className="subtle-line">{detailed.distribution.gains} en ganancia · {detailed.distribution.flat} en tablas · {detailed.distribution.losses} en pérdida</p>
-        <div className="distribution" aria-label="Distribución del resultado de los torneos">
-          {Object.entries(detailed.distribution).map(([key, value]) => <div key={key}><span>{{ losses: 'Pérdidas', gains: 'Ganancias', flat: 'Tablas' }[key]}</span><meter max={stats.completed} value={value} aria-label={key} /><strong>{value}</strong></div>)}
-        </div>
-        <p className="muted">Describe la muestra registrada. El drawdown utiliza cierres por día.</p>
-      </details>
-      <TournamentCalendar month={month} update={setMonth} data={detailed.days} />
-      <ResultsBreakdown rows={selected} days={detailed.days} />
-    </>}
-    </>}
-
-    {mode !== 'stats' && (matches.length ? <ul className="plain-list">{matches.map((record) => {
+    {matches.length ? <ul className="plain-list">{matches.map((record) => {
       const item = record.payload
       const { net, entries, cost } = tournamentTotals(item)
       const placement = placementShare(item.place, item.fieldSize)
       return <li key={record.id}><button className="record-button" onClick={() => open('tournament', { existing: record })}>
-        <span><strong>{item.title}</strong><span>{item.day} · {item.platform} · {{ pending: 'Pendiente', completed: 'Completado', archived: 'Archivado' }[tournamentState(item)]} · {entries} {entries === 1 ? 'entrada' : 'entradas'}
-          {item.place && item.fieldSize ? ' · ' + item.place + '/' + item.fieldSize : ''}
+        <span><strong>{tournamentHeading(item)}</strong><span>{[item.title, item.format, item.speed].filter(Boolean).join(' · ')}</span><span>{item.day} · {item.platform} · {{ pending: 'Pendiente', completed: 'Completado', archived: 'Archivado' }[tournamentState(item)]} · {entries} {entries === 1 ? 'entrada' : 'entradas'}
+          {item.place ? ' · Posición ' + item.place + (item.fieldSize ? '/' + item.fieldSize + ' participantes' : '') : ''}
           {placement != null ? ' · superó al ' + percent(placement) : ''}</span></span>
-        <strong className={financialClass(net)}>{net == null ? usd(cost) + ' expuestos' : usd(net, 'exceptZero')}</strong>
+        <strong className={financialClass(net)}>{net == null ? usd(cost) + ' expuestos' : 'Neto ' + usd(net, 'exceptZero')}</strong>
       </button>{!item.archived && <button className="text-button" onClick={() => open('tournament', { existing: record, finishing: true })}>{item.completed ? 'Editar resultado' : 'Completar resultado'}</button>}</li>
-    })}</ul> : <Empty>Sin torneos para esta selección.</Empty>)}
+    })}</ul> : <Empty>Sin torneos para esta selección.</Empty>}
   </Card>
 }
 
-function ResultsBreakdown({ rows, days }) {
+function ResultsBreakdown({ rows }) {
   const [group, setGroup] = useState('game')
   const by = new Map()
   const closed = rows.filter(({ completed }) => completed)
@@ -207,19 +157,10 @@ function ResultsBreakdown({ rows, days }) {
     prizes[key] += 1
   }
   for (const item of closed) {
-    const key = item[group] || 'Sin clasificar'
+    const key = group === 'game' ? gameLabel(item.game) : gameLabel(item.game) + ' · ' + (item.format || 'Sin formato')
     by.set(key, (by.get(key) ?? 0) + tournamentTotals(item).net)
   }
-  const cumulative = [...days].sort(([a], [b]) => a.localeCompare(b))
-  const values = [0, ...cumulative.map(([, item]) => item.cumulative)]
-  const maximum = Math.max(...values)
-  const minimum = Math.min(...values)
-  const points = values.map((value, index) => index * 600 / (values.length - 1) + ',' + (88 - (value - minimum) * 76 / (maximum - minimum || 1))).join(' ')
   return <div className="results-breakdown">
-    <h3>Resultado acumulado</h3>
-    <svg viewBox="0 0 600 100" role="img" aria-label="Resultado acumulado por día con torneos cerrados">
-      <polyline points={points} fill="none" stroke="var(--accent)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-    </svg>
     <h3>Distribución de premios</h3>
     <div className="distribution">{Object.entries(prizes).map(([label, count]) => <div key={label}><span>{label}</span>
       <meter min="0" max={closed.length} value={count} aria-label={label} /><strong>{count}</strong></div>)}</div>
@@ -232,9 +173,10 @@ function ResultsBreakdown({ rows, days }) {
   </div>
 }
 
-export function Sessions({ records, legacy, timer, today, open, settings, initialView }) {
+export function Sessions({ records, origins, legacy, timer, today, open, settings, initialView }) {
   const [view, setView] = useState(initialView ?? 'summary')
   const [selectedSession, setSelectedSession] = useState(null)
+  const [month, setMonth] = useState(today.slice(0, 7))
   const sessions = records.filter(({ kind }) => kind === 'session').sort((a, b) => b.payload.startedAt - a.payload.startedAt)
   const tournaments = records.filter(({ kind }) => kind === 'tournament').sort((a, b) => b.payload.day.localeCompare(a.payload.day))
   const hourly = coveredProfit(sessions, tournaments)
@@ -279,7 +221,7 @@ export function Sessions({ records, legacy, timer, today, open, settings, initia
               <button className="text-button" onClick={() => open('tournament', { prefill: { sessionId: record.id, day: item.day } })}>Añadir torneo a esta sesión</button>
               {attachedTournaments.map((tournament) => <button className="record-button" key={tournament.id}
                 onClick={() => open('tournament', { existing: tournament, finishing: !tournament.payload.completed })}>
-                <span>{tournament.payload.title}</span><span>{tournament.payload.completed ? usd(tournamentTotals(tournament.payload).net, 'exceptZero') : 'Completar resultado'}</span>
+                <span><strong>{tournamentHeading(tournament.payload)}</strong><small>{tournament.payload.title} · {tournament.payload.format}</small></span><span>{tournament.payload.completed ? usd(tournamentTotals(tournament.payload).net, 'exceptZero') : 'Completar resultado'}</span>
               </button>)}
               {attachedTournaments.length > 0 && <button className="text-button" onClick={() => { setSelectedSession(record.id); setView('tournaments'); window.scrollTo(0, 0) }}>Filtrar torneos</button>}
               {attachedHands.map((hand) => <button className="text-button" key={hand.id} onClick={() => open('hand', { existing: hand })}>
@@ -292,13 +234,32 @@ export function Sessions({ records, legacy, timer, today, open, settings, initia
       {view === 'pending' && <Card title="Completar resultados" className="full-width">
         {pending.length ? <ul className="plain-list">{pending.map((record) => <li key={record.id}>
           <button className="record-button" onClick={() => open('tournament', { existing: record, finishing: true })}>
-            <span><strong>{record.payload.title}</strong><span>{record.payload.day} · {record.payload.format} · Pendiente</span></span>
-            <span>{usd(record.payload.buyIn)}</span>
+            <span><strong>{tournamentHeading(record.payload)}</strong><span>{record.payload.title} · {record.payload.day} · {record.payload.format} · {record.payload.speed} · Pendiente</span></span>
           </button>
         </li>)}</ul> : <Empty>No quedan resultados pendientes.</Empty>}
       </Card>}
-      {(view === 'tournaments' || view === 'stats') && <div className="full-width" id="tournament-list"><TournamentList mode={view} key={selectedSession ?? 'all'} {...{ tournaments, today, selectedSession, open, sessions }} historicCount={historic.length}
+      {view === 'tournaments' && <div className="full-width" id="tournament-list"><TournamentList key={selectedSession ?? 'all'} {...{ tournaments, selectedSession, open }}
         templates={records.filter(({ kind }) => kind === 'template')} /></div>}
+      {view === 'stats' && <div className="full-width">
+        <TournamentPerformance {...{ records, origins, today, open }} renderDetails={(filtered, range, filters) => {
+          const statsRows = filtered.map(({ payload, day }) => ({ ...payload, day }))
+          const detailed = summarizeTournamentResults(statsRows)
+          const sliced = Object.entries(filters).some(([key, value]) => key !== 'from' && key !== 'through' && value)
+          const ids = new Set(filtered.map(({ payload }) => payload.sessionId))
+          const matching = sessions.filter(({ id, payload }) => (!sliced || ids.has(id)) && payload.day >= (filters.from || range.start)
+            && payload.day < range.end && (!filters.through || payload.day <= filters.through))
+          const play = coveredProfit(matching, filtered)
+          return <>
+            <TournamentCalendar month={month} update={setMonth} data={detailed.days} />
+            <details className="disclosure"><summary>Premios y sesiones vinculadas</summary>
+              <p className="muted">{minutesLabel(play.hours * 60)} de sesiones cerradas con cobertura económica.
+                {sliced || play.perHour == null ? '' : ' Beneficio por hora · ' + usd(play.perHour, 'exceptZero') + ' USD/h.'}</p>
+              {historic.length > 0 && <p className="muted">{historic.length} registros heredados sin detalle suficiente para estas estadísticas.</p>}
+              {filtered.some(({ payload }) => payload.completed) && <ResultsBreakdown rows={statsRows} />}
+            </details>
+          </>
+        }} />
+      </div>}
       {view === 'sessions' && <Card className="full-width" title="Historial anterior" icon="note">
         {historic.length ? <details className="disclosure"><summary>Ver {historic.length} registros de póker</summary>
           <ul className="plain-list">{historic.map((row) => <li key={row.id}>

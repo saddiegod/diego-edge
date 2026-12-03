@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { dateTimeAt } from '../domain/dates.js'
 import { dollarsInput, usd } from '../domain/finance.js'
-import { FORMATS, GAMES, SPEEDS, orderedTemplates, quickPrices, tournamentState } from '../domain/tournaments.js'
+import { FORMATS, GAMES, SPEEDS, gameLabel, orderedTemplates, quickPrices, tournamentDefaults, tournamentHeading, tournamentState } from '../domain/tournaments.js'
 import { Field, MoneyField, TextField } from './ui.jsx'
 
 function Choice({ label, name, options, value, onChange, custom = false }) {
@@ -50,8 +50,12 @@ function ResultFields({ item }) {
       <div className="form-grid">
         <TextField label="Fecha efectiva del resultado" name="resultDay" type="date" defaultValue={item.resultDay ?? ''} />
         <TextField label="Hora efectiva del resultado (CDMX)" name="resultTime" type="time" defaultValue={item.resultTime ?? ''} />
+        <TextField label="Orden de este torneo en el día (opcional)" type="number" name="resultOrder" min="1" max="1000000" defaultValue={item.resultOrder ?? ''} />
+        <Field label="Qué representa el field"><select name="fieldKind" defaultValue={item.fieldKind ?? ''}>
+          <option value="">Sin especificar</option><option value="players">Jugadores únicos</option><option value="entries">Entradas</option>
+        </select></Field>
       </div>
-      <p className="muted">Si dejas la fecha vacía, se conserva el día del torneo. La hora es opcional.</p>
+      <p className="muted">Si dejas la fecha vacía, se conserva el día del torneo. Un número de orden tiene prioridad ese día en la curva por torneo.</p>
     </details>
     <details className="disclosure"><summary>Otros premios</summary>
       <MoneyField label="Otros premios (USD)" name="otherPrizes" defaultValue={dollarsInput(item.otherPrizes)} />
@@ -65,24 +69,37 @@ export function TournamentFields({ item, today, sessionRows, templateRows, templ
   const [custom, setCustom] = useState(item.buyIn != null && !prices.includes(item.buyIn))
   const [selected, setSelected] = useState(item.templateId ?? '')
   const [title, setTitle] = useState(item.title ?? '')
-  const [game, setGame] = useState(item.game ?? settings.defaultGame ?? previous?.game ?? GAMES[0][0])
-  const [format, setFormat] = useState(item.format ?? previous?.format ?? 'Classic')
-  const [speed, setSpeed] = useState(item.speed ?? settings.defaultSpeed ?? previous?.speed ?? 'Regular')
-  const [platform, setPlatform] = useState(item.platform ?? settings.defaultPlatform ?? previous?.platform ?? 'GGPoker')
+  const firstGame = item.game ?? settings.defaultGame ?? previous?.game ?? GAMES[0][0]
+  const defaults = tournamentDefaults(firstGame, tournamentRows, settings)
+  const [game, setGame] = useState(firstGame)
+  const [moreGames, setMoreGames] = useState(![GAMES[0][0], GAMES[1][0], GAMES[3][0]].includes(firstGame))
+  const [format, setFormat] = useState(item.format ?? defaults.format)
+  const [speed, setSpeed] = useState(item.speed ?? defaults.speed)
+  const [platform, setPlatform] = useState(item.platform ?? defaults.platform)
   const [rake, setRake] = useState(dollarsInput(item.rake))
   const [completed, setCompleted] = useState(Boolean(item.completed))
   const [allFormats, setAllFormats] = useState(false)
-  const formatShortlist = [...new Set(['Classic', 'Bounty Hunters', previous?.format || 'Mystery Battle Royale'])]
+  const formatShortlist = [...new Set(['Classic', 'Bounty Hunters', format || 'Mystery Battle Royale'])]
   const formats = (allFormats || editing || templateOnly ? FORMATS : [...new Set([...formatShortlist, format].filter(Boolean))]).map((value) => [value, value])
   const available = orderedTemplates(templateRows, tournamentRows)
   const usedIds = [...new Set(tournamentRows.map(({ payload }) => payload.templateId))].filter(Boolean).slice(0, 4)
   const recent = usedIds.map((id) => templateRows.find((row) => row.id === id)).filter(Boolean)
   const otherTemplates = available.filter((record) => !recent.some(({ id }) => id === record.id))
 
+  function selectGame(next) {
+    if (next === game) return
+    setGame(next)
+    setSelected('')
+    if (editing || templateOnly) return
+    const preferences = tournamentDefaults(next, tournamentRows, settings)
+    setFormat(preferences.format); setSpeed(preferences.speed); setPlatform(preferences.platform); setRake('')
+  }
+
   function applyTemplate(record) {
     const t = record.payload
     setSelected(record.id); setTitle(t.title); setBuyIn(dollarsInput(t.buyIn)); setCustom(!prices.includes(t.buyIn))
     setGame(t.game); setFormat(t.format); setSpeed(t.speed); setPlatform(t.platform); setRake(dollarsInput(t.rake))
+    if (![GAMES[0][0], GAMES[1][0], GAMES[3][0]].includes(t.game)) setMoreGames(true)
   }
 
   function templateButtons(rows) {
@@ -91,7 +108,7 @@ export function TournamentFields({ item, today, sessionRows, templateRows, templ
   }
 
   if (finishing) return <>
-    <div className="result-identity"><strong>{item.title}</strong><span>{usd(item.buyIn)} · {item.day} · {item.format} · {tournamentState(item) === 'completed' ? 'Completado' : 'Pendiente'}</span></div>
+    <div className="result-identity"><strong>{tournamentHeading(item)}</strong><span>{item.title}</span><span>{item.day} · {item.format} · {item.speed} · {tournamentState(item) === 'completed' ? 'Completado' : 'Pendiente'}</span></div>
     <input type="hidden" name="completed" value="true" />
     <ResultFields item={item} />
     <EntryCounter initial={item.reentries} />
@@ -99,6 +116,19 @@ export function TournamentFields({ item, today, sessionRows, templateRows, templ
   </>
 
   return <>
+    <fieldset className="selection-field"><legend>Modalidad</legend>
+      <div className="choices">
+        {[GAMES[0], GAMES[1], GAMES[3]].map(([key, label]) =>
+          <button key={key} type="button" aria-pressed={game === key} onClick={() => selectGame(key)}>{label}</button>)}
+        <button type="button" aria-expanded={moreGames} onClick={() => setMoreGames(!moreGames)}>Más</button>
+      </div>
+      {moreGames && <div className="choices">
+        <button type="button" aria-pressed={game === GAMES[2][0]} onClick={() => selectGame(GAMES[2][0])}>PLO5</button>
+        <TextField label="Otra modalidad" value={GAMES.some(([key]) => key === game) ? '' : game}
+          onChange={(event) => selectGame(event.target.value)} maxLength="100" />
+      </div>}
+      <input type="hidden" name="game" value={game} />
+    </fieldset>
     {!templateOnly && !editing && available.length > 0 && <div>
       {recent.length > 0 && <fieldset className="selection-field"><legend>Recientes</legend>{templateButtons(recent)}</fieldset>}
       {otherTemplates.length > 0 && <details className="disclosure" open={recent.length === 0 && otherTemplates.some(({ payload }) => payload.favorite) || undefined}>
@@ -122,9 +152,8 @@ export function TournamentFields({ item, today, sessionRows, templateRows, templ
     </button>}
     <details className="disclosure" open={editing || templateOnly || undefined}>
       <summary>{templateOnly ? 'Preferencias de la plantilla' : 'Detalles adicionales'}</summary>
-      <Choice label="Modalidad" name="game" options={GAMES} value={game} onChange={setGame} custom />
       <div className="form-grid">
-        <TextField label="Nombre" name="title" value={title} placeholder="Automático: formato, modalidad y buy-in" maxLength="120" onChange={(event) => setTitle(event.target.value)} />
+        <TextField label="Nombre" name="title" value={title} placeholder="Automático: modalidad, formato y buy-in" maxLength="120" onChange={(event) => setTitle(event.target.value)} />
         <TextField label="Plataforma" name="platform" value={platform} maxLength="100" onChange={(event) => setPlatform(event.target.value)} />
         <MoneyField label="Comisión incluida por entrada (USD)" name="rake" value={rake} onChange={(event) => setRake(event.target.value)} />
         {!templateOnly && <>
@@ -154,6 +183,6 @@ export function TournamentFields({ item, today, sessionRows, templateRows, templ
         {completed && <ResultFields item={item} />}
       </>}
     </details>
-    {!templateOnly && !editing && <p className="subtle-line">{platform} · {GAMES.find(([key]) => key === game)?.[1] ?? game} · {speed} · {item.day ?? 'Hoy'}</p>}
+    {!templateOnly && !editing && <p className="subtle-line">{gameLabel(game)} · {platform} · {speed} · {item.day ?? 'Hoy'}</p>}
   </>
 }

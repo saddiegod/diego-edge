@@ -355,3 +355,38 @@ dialog::backdrop { background: #090a0ed9; }
 .operation-list li { display: grid; gap: .2rem; }
 .operation-list li > button { justify-self: start; }
 .finance-plot ellipse[data-movement="both"] { fill: var(--positive); stroke: var(--negative); stroke-width: 2; vector-effect: non-scaling-stroke; }
+
+.performance-card { min-width: 0; }
+.performance-controls { display: flex; flex-wrap: wrap; gap: .35rem .6rem; margin-block: .5rem; }
+.performance-controls .period-switch { margin: 0; }
+.performance-controls [aria-label="Vista de rendimiento"] button[aria-pressed="true"] {
+  background: var(--accent); color: var(--bg); font-weight: 700;
+}
+.performance-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr)); gap: .55rem; }
+.performance-filters select { text-overflow: ellipsis; }
+.tournament-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(122px, 100%), 1fr)); gap: .65rem 1rem; }
+.tournament-metrics dt { font-size: .76rem; color: var(--muted); }
+.tournament-metrics dd { margin: .12rem 0 0; font-size: 1.12rem; font-weight: 680; font-variant-numeric: tabular-nums; }
+.tournament-metrics small { color: var(--muted); }
+.tournament-curve { margin-bottom: .7rem; }
+.tournament-axis { position: relative; min-width: 3.8rem; color: var(--muted); font-size: .7rem; text-align: right; }
+.tournament-axis span { position: absolute; right: 0; transform: translateY(-50%); white-space: nowrap; }
+.tournament-gridline { stroke: var(--line); }
+.tournament-zero { stroke: var(--muted); stroke-opacity: .75; }
+.performance-explore { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin-top: .45rem; }
+.performance-explore .field { flex: 1 1 140px; }
+.performance-explore input { accent-color: var(--accent); padding: 0; }
+.game-comparison, .position-report { margin-block: .8rem; }
+.game-compact { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: .45rem; margin-top: .45rem; }
+.game-compact button { display: grid; justify-items: start; gap: .15rem; }
+.game-compact button[aria-pressed="true"] { border-color: var(--accent); }
+.game-table-scroll { overflow: auto; margin-top: .45rem; }
+.game-table { border-collapse: collapse; white-space: nowrap; width: 100%; text-align: right; font-size: .78rem; }
+.game-table :is(td,th) { padding: .42rem .6rem; border-bottom: 1px solid var(--line); }
+.game-table th:first-child { text-align: left; position: sticky; left: 0; background: var(--panel, var(--bg)); }
+.home-bankroll .balance { font-size: clamp(2rem, 4vw, 2.85rem); }
+@media (max-width: 550px) {
+  .compact-performance .tournament-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
+  .compact-performance .tournament-metrics dd { font-size: 1rem; }
+  .performance-controls [aria-label="Periodo de rendimiento"] button { padding-inline: .43rem; }
+}

@@ -4,6 +4,8 @@ import { dayAt, instantAt, mergedTime, validDay, weekOf } from '../src/domain/da
 import { centsFrom, exposure, ledger, profitBetween, tournamentStats, tournamentTotals } from '../src/domain/finance.js'
 import { isScheduled, readiness, weekTotals } from '../src/domain/planning.js'
 import { callMath } from '../src/domain/poker.js'
+import { tournamentAmounts, tournamentFixture } from './tournament-fixture.mjs'
+import { tournamentPerformance, tournamentReport } from '../src/domain/tournamentPerformance.js'
 import { financeFixture, fixtureBalances } from './finance-fixture.mjs'
 import { legacyCsv } from '../src/data/export.js'
 
@@ -266,7 +268,7 @@ test('buy-ins frecuentes validan centavos y respetan orden personalizado', async
   assert.deepEqual(quickPrices({ buyIns: [100, 25, 100] }), [100, 25])
   assert.throws(() => parseQuickPrices('1, 1.00'))
   assert.throws(() => parseQuickPrices('0'))
-  assert.equal(tournamentTitle('Classic', 'No Limit Hold’em', 25), 'Classic · Hold’em · $0.25')
+  assert.equal(tournamentTitle('Classic', 'No Limit Hold’em', 25), 'Hold’em · Classic · $0.25')
 })
 
 test('archivar un torneo cambia su estado y conserva el dinero comprometido', async () => {
@@ -417,4 +419,71 @@ test('la revisión retroactiva conserva fecha de registro independiente y reconc
   assert.equal(unknown.events[0].day, null)
   assert.ok(unknown.events[0].registeredAt)
   assert.equal(unknown.balance, 1100)
+})
+
+
+test('ocho torneos sin hora conservan nueve puntos y cuadran con el bankroll', () => {
+  const rows = tournamentFixture(day)
+  const deposit = record('transaction', { type: 'deposit', amount: 500 })
+  const pending = { kind: 'tournament', payload: { ...rows[0].payload, completed: false } }
+  const unrelated = { kind: 'session', payload: { day, endedAt: instantAt(day+'T15:00'), cashResult: 5000 } }
+  const excluded = { kind: 'tournament', payload: { ...rows[0].payload, voided: true } }
+  const mixed = [...rows, deposit, pending, unrelated, excluded].reverse()
+  const series = tournamentPerformance(mixed)
+  assert.deepEqual(series.points.map(({ amount }) => amount), tournamentAmounts)
+  assert.deepEqual(series.daily.map(({ amount }) => amount), [0, 1726])
+  assert.equal(series.drawdown, 250)
+  assert.ok(series.methods.has('registered'))
+  assert.equal(ledger({ opening: 1000 }, [...rows, deposit], []).balance, 3226)
+  assert.equal(tournamentPerformance(rows.map((row) => ({ ...row, updated_at: '2030-01-01T00:00:00Z', revision: 99 }))).points[8].amount, 1726)
+})
+
+test('orden manual, horas efectivas y un orden técnico estable sin editar fechas', () => {
+  const rows = tournamentFixture(day, 3)
+  rows[0].payload.resultTime = '13:00'
+  rows[2].payload.resultTime = '09:00'
+  assert.deepEqual(tournamentPerformance(rows).points.slice(1).map(({ record }) => record.id), [rows[2].id, rows[1].id, rows[0].id])
+  rows[0].payload.resultOrder = 2
+  assert.deepEqual(tournamentPerformance(rows).points.slice(1).map(({ record }) => record.id), [rows[1].id, rows[0].id, rows[2].id])
+  const none = rows.map(({ id, kind, payload }) => ({ id, kind, payload: { ...payload, resultTime: null, resultOrder: null, registeredAt: null }, revision: 2 }))
+  const technical = tournamentPerformance(none.toReversed())
+  assert.ok(technical.methods.has('technical'))
+  assert.deepEqual(technical.points.slice(1).map(({ record }) => record.id), rows.map(({ id }) => id))
+  const origins = rows.map(({ id }, i) => ({ record_id: id, saved_at: '2026-12-02T09:0' + (3 - i) + ':00Z' }))
+  assert.deepEqual(tournamentPerformance(none, origins).points.slice(1).map(({ record }) => record.id), rows.toReversed().map(({ id }) => id))
+})
+
+test('estadísticas de posición respetan los límites y denominadores explícitos', () => {
+  const rows = tournamentFixture(day).map(({ payload }) => payload)
+  const result = tournamentReport(rows)
+  assert.equal(result.meanPlace, 157 / 7)
+  assert.equal(result.medianPlace, 15)
+  assert.equal(result.bestPlace, 1)
+  assert.equal(result.meanField, 100)
+  assert.ok(Math.abs(result.meanRivals - (700 - 157) / 99 / 7) < 1e-12)
+  assert.ok(Math.abs(result.meanRelative - 157 / 700) < 1e-12)
+  assert.deepEqual(result.bands, [1, 1, 1, 2, 1, 1])
+  assert.deepEqual(result.top, [1, 2, 3, 5, 6])
+  assert.equal(result.tableShare, .5)
+  assert.equal(result.winShare, 1 / 7)
+  assert.equal(result.maxPrize, 1251)
+  assert.equal(result.best, 1151)
+  assert.equal(result.worst, -250)
+  assert.equal(result.profitable, 3 / 8)
+  const singleton = tournamentReport([{ ...rows[0], fieldSize: 1, place: 1 }])
+  assert.equal(singleton.meanRelative, 1)
+  assert.equal(singleton.meanRivals, null)
+  const invalid = tournamentReport([{ ...rows[0], fieldSize: 50, place: 51 }, { ...rows[0], fieldSize: null, place: 3 }])
+  assert.equal(invalid.countPlace, 1)
+  assert.equal(invalid.countRelative, 0)
+})
+
+test('la serie conserva todos los puntos para 0, 1, 8, 100 y 2249 torneos', () => {
+  for (const count of [0, 1, 8, 100, 2249]) {
+    const rows = tournamentFixture(day, count)
+    const series = tournamentPerformance(rows)
+    assert.equal(series.points.length, count + 1)
+    assert.equal(series.points[0].amount, 0)
+    assert.equal(series.points.at(-1).amount, tournamentReport(rows.map(({ payload }) => payload)).profit)
+  }
 })

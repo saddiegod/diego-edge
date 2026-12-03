@@ -1,6 +1,6 @@
 import { VisualCard } from './VisualCards.jsx'
 import { TournamentFields } from './TournamentFields.jsx'
-import { GAMES, SPEEDS, parseQuickPrices, quickPrices, tournamentTitle } from '../domain/tournaments.js'
+import { GAMES, FORMATS, SPEEDS, parseQuickPrices, quickPrices, tournamentTitle } from '../domain/tournaments.js'
 import { HandBuilder } from './HandBuilder.jsx'
 import { validateDraft } from '../domain/handReplay.js'
 import { useRef, useState } from 'react'
@@ -137,6 +137,8 @@ function collectTournament(form, item, templateOnly, finishing, partial) {
     archived: finishing ? Boolean(item.archived) : has('archived'),
     finalTable: has('finalTable') ? valueOf(form, 'finalTable') ? valueOf(form, 'finalTable') === 'true' : null : item.finalTable ?? null,
     day, resultDay,
+    resultOrder: has('resultOrder') ? optionalWhole(form, 'resultOrder', 1, 1000000) : item.resultOrder ?? null,
+    fieldKind: has('fieldKind') ? valueOf(form, 'fieldKind') || null : item.fieldKind ?? null,
     effectiveTime: has('effectiveTime') ? effectiveTime(form, 'effectiveTime', day) : item.effectiveTime ?? null,
     resultTime: has('resultTime') ? effectiveTime(form, 'resultTime', resultDay ?? day) : item.resultTime ?? null,
     reentries: optionalWhole(form, 'reentries', 0, 200) ?? 0, addOns: has('addOns') ? amountOf(form, 'addOns') : item.addOns,
@@ -150,7 +152,7 @@ function collectTournament(form, item, templateOnly, finishing, partial) {
 }
 
 function PreferenceFields({ item }) {
-  const [widgets, setWidgets] = useState(item.widgets ?? Object.keys(widgetLabels))
+  const [widgets, setWidgets] = useState(() => [...new Set([...(item.widgets ?? Object.keys(widgetLabels)), 'performance'])])
   const [order, setOrder] = useState([...widgets, ...Object.keys(widgetLabels).filter((key) => !widgets.includes(key))])
   function move(index, direction) {
     const next = [...order]
@@ -187,11 +189,22 @@ function PreferenceFields({ item }) {
           <option value="normal">Normal</option><option value="large">Grande</option>
         </select></Field>
       </div>
+      <details className="disclosure"><summary>Preferencias por modalidad</summary>
+        {GAMES.map(([key, label], i) => <fieldset key={key}><legend>{label}</legend><div className="form-grid">
+          <Field label={'Formato de ' + label}><select name={'gameFormat' + i} defaultValue={item.gameDefaults?.[key]?.format ?? ''}>
+            <option value="">Usar el último</option>{FORMATS.map((format) => <option key={format}>{format}</option>)}
+          </select></Field>
+          <Field label={'Velocidad de ' + label}><select name={'gameSpeed' + i} defaultValue={item.gameDefaults?.[key]?.speed ?? ''}>
+            <option value="">Usar la última</option>{SPEEDS.map((speed) => <option key={speed}>{speed}</option>)}
+          </select></Field>
+          <TextField label={'Plataforma de ' + label} name={'gamePlatform' + i} maxLength="100" defaultValue={item.gameDefaults?.[key]?.platform ?? ''} placeholder="Usar la última" />
+        </div></fieldset>)}
+      </details>
     </details>
     <p className="muted">El capital inicial es el saldo antes de los movimientos y resultados activos del historial.</p>
     <fieldset><legend>Tarjetas de Inicio</legend>
       {order.map((key, index) => <div className="widget-order" key={key}>
-        <label className="check"><input type="checkbox" checked={widgets.includes(key)} onChange={(event) => setWidgets(event.target.checked ? [...widgets, key] : widgets.filter((value) => value !== key))} />{widgetLabels[key]}</label>
+        <label className="check"><input type="checkbox" disabled={key === 'performance'} checked={widgets.includes(key)} onChange={(event) => setWidgets(event.target.checked ? [...widgets, key] : widgets.filter((value) => value !== key))} />{widgetLabels[key]}</label>
         <button type="button" aria-label={'Subir ' + widgetLabels[key]} disabled={index === 0} onClick={() => move(index, -1)}>↑</button>
         <button type="button" aria-label={'Bajar ' + widgetLabels[key]} disabled={index === order.length - 1} onClick={() => move(index, 1)}>↓</button>
       </div>)}
@@ -297,7 +310,10 @@ function HandFields({ item, today, sessionRows, tournamentRows }) {
 const collectors = {
   settings(form, item) {
     const hours = valueOf(form, 'hours')
-    return { ...item, buyIns: parseQuickPrices(valueOf(form, 'buyIns')), defaultPlatform: valueOf(form, 'defaultPlatform') || null,
+    const gameDefaults = Object.fromEntries(GAMES.map(([key], i) => [key, {
+      format: valueOf(form, 'gameFormat' + i), speed: valueOf(form, 'gameSpeed' + i), platform: valueOf(form, 'gamePlatform' + i),
+    }]))
+    return { ...item, gameDefaults, buyIns: parseQuickPrices(valueOf(form, 'buyIns')), defaultPlatform: valueOf(form, 'defaultPlatform') || null,
       defaultGame: valueOf(form, 'defaultGame') || null, defaultSpeed: valueOf(form, 'defaultSpeed') || null, calendarView: valueOf(form, 'calendarView'), textSize: valueOf(form, 'textSize'),
       opening: centsFrom(valueOf(form, 'opening'), { optional: true }),
       reserve: amountOf(form, 'reserve'), pauseUntil: valueOf(form, 'pauseUntil') ? requireDay(valueOf(form, 'pauseUntil')) : null, moneyLimit: centsFrom(valueOf(form, 'moneyLimit'), { optional: true }), limit: hours ? Number(hours) * 60 : null,

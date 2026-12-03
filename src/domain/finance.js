@@ -165,8 +165,10 @@ export function summarizeTournamentResults(tournaments) {
     best = best == null ? net : Math.max(best, net)
     worst = worst == null ? net : Math.min(worst, net)
     distribution[net < 0 ? 'losses' : net > 0 ? 'gains' : 'flat'] += 1
-    const current = days.get(row.day) ?? { profit: 0, count: 0 }
-    days.set(row.day, { profit: current.profit + net, count: current.count + 1 })
+    if (validDay(row.day)) {
+      const current = days.get(row.day) ?? { profit: 0, count: 0 }
+      days.set(row.day, { profit: current.profit + net, count: current.count + 1 })
+    }
     if (row.prize != null) {
       ordinaryCashKnown += 1
       ordinaryCashes += Number(row.prize > 0)

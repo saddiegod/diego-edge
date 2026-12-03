@@ -1,24 +1,16 @@
 import { quickPrices, tournamentState } from '../domain/tournaments.js'
 import { useState } from 'react'
 import { FinanceChart, FinanceHistory } from './FinanceChart.jsx'
+import { TournamentPerformance } from './TournamentPerformance.jsx'
 import { addDays, dayLabel, minutesLabel } from '../domain/dates.js'
-import { exposure, financialHistory, financeWindow, financialClass, profitBetween, summarizeTournamentResults, tournamentStats, usd, wholeNumber, centsFrom } from '../domain/finance.js'
+import { exposure, financialHistory, financeWindow, financialClass, usd, wholeNumber, centsFrom } from '../domain/finance.js'
 import { categoryKey, categoryLabel, isScheduled } from '../domain/planning.js'
 import { Card, Empty, Field, Icon, MoneyField, PageHeading, TextField } from './ui.jsx'
 
 const PERIODS = [['today', 'Hoy'], ['7', '7 días'], ['30', '30 días'], ['90', '90 días'], ['year', 'Año'], ['all', 'Todo']]
-const periodLabels = Object.fromEntries(PERIODS)
 const resolutions = { movements: 'Por movimiento', tournaments: 'Por torneo cerrado', daily: 'Por día' }
-const pct = (value) => value == null ? '—' : (value * 100).toFixed(1) + '%'
 
-export function Dashboard({ today, model, settings, rate, records, totals, navigate, open, startNow }) {
-  const [period, setPeriod] = useState('30')
-  const window = financeWindow(today, period, model.events)
-  const profit = window.all ? model.totals.play : profitBetween(model.events, window.start, window.end, 'play')
-  const tournaments = records.filter(({ kind, payload }) => kind === 'tournament' && payload.day < window.end && (window.all || payload.day >= window.start))
-    .map(({ payload }) => payload)
-  const stats = tournamentStats(tournaments)
-  const { itm } = summarizeTournamentResults(tournaments)
+export function Dashboard({ today, model, settings, rate, records, origins, totals, navigate, open, startNow }) {
   const activities = records.filter(({ kind }) => kind === 'activity')
   const todayItems = activities.filter(({ payload }) => isScheduled(payload, today))
   const latestCheckin = records.find(({ kind, payload }) => kind === 'checkin' && payload.day === today)
@@ -28,34 +20,21 @@ export function Dashboard({ today, model, settings, rate, records, totals, navig
   const rateLabel = model.balance != null && rate
     ? new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(model.balance * rate.mxn / 100)
     : null
-  const widgets = settings.widgets ?? ['bankroll', 'performance', 'time', 'today', 'readiness']
+  const preferred = settings.widgets ?? ['bankroll', 'performance', 'time', 'today', 'readiness']
+  const widgets = preferred.includes('performance') ? preferred : ['performance', ...preferred]
   const pendingTournaments = records.filter(({ kind, payload }) => kind === 'tournament' && tournamentState(payload) === 'pending').length
   const pendingHands = records.filter(({ kind, payload }) => kind === 'hand' && !payload.reviewed).length
   const cards = {
-    bankroll: <Card className="balance-card" title="Bankroll" icon="wallet"
+    bankroll: <Card className="balance-card home-bankroll" title="Bankroll disponible" icon="wallet"
       action={<button className="text-button" onClick={() => navigate('bankroll')}>Ver detalle <Icon name="arrow" size={15} /></button>}>
       <div className="balance">{model.balance == null ? '—' : usd(model.balance)} <small>USD</small></div>
       <p className="muted">{rateLabel ? '≈ ' + rateLabel + ' MXN · ' + rate.date :
         model.balance == null ? 'Saldo parcial o capital inicial por configurar' : 'Tipo de cambio pendiente'}</p>
       {settings.opening == null && <div className="button-row"><button className="primary" onClick={() => open('settings', { capitalOnly: true })}>Establecer capital inicial</button></div>}
-      <div className="period-switch" aria-label="Periodo financiero">
-        {PERIODS.map(([key, label]) => <button key={key} aria-pressed={period === key} onClick={() => setPeriod(key)}>{label}</button>)}
-      </div>
-      {model.available && settings.opening != null && <FinanceChart key={period} series={financialHistory(model.events, settings.opening, window)} mode="balance" resolution="movements" />}
-      <div className="balance-breakdown">
-        <div><span>Ganancia neta · {periodLabels[period]}</span><strong className={financialClass(profit)}>{model.available ? usd(profit, 'exceptZero') : '—'}</strong></div>
-        <button className="metric-link" onClick={() => navigate('sessions', 'pending')}><span>Torneos pendientes</span><strong>{pendingTournaments}</strong></button>
-      </div>
+      <button className="metric-link" onClick={() => navigate('sessions', 'pending')}><span>Torneos pendientes</span><strong>{pendingTournaments}</strong></button>
     </Card>,
-    performance: <Card title="Rendimiento de torneos" icon="chart" action={<button className="text-button" onClick={() => navigate('sessions', 'stats')}>Ver torneos</button>}>
-      <p className="muted">{periodLabels[period]} · {stats.completed} cerrados de {tournaments.length} registrados</p>
-      <div className="balance-breakdown">
-        <div><span>ROI</span><strong>{pct(stats.roi)}</strong></div>
-        <div><span>ABI</span><strong>{stats.abi == null ? '—' : usd(stats.abi)}</strong></div>
-        <div><span>ITM ordinario</span><strong>{pct(itm)}</strong></div>
-      </div>
-      {!stats.completed && <Empty>Completa el resultado de un torneo para ver sus métricas.</Empty>}
-    </Card>,
+    performance: <TournamentPerformance compact {...{ records, origins, today, open }}
+      action={<button className="text-button" onClick={() => navigate('sessions', 'stats')}>Ver estadísticas</button>} />,
     time: <Card title="Tiempo esta semana" icon="time" action={<button className="text-button" onClick={() => navigate('mental', 'agenda')}>Ver semana <Icon name="arrow" size={15} /></button>}>
       <TimeRow label="Póker" actual={totals.poker.actual} reference={settings.limit} limit />
       <TimeRow label="Estudio" actual={totals.study.actual + totals.review.actual}
@@ -80,11 +59,7 @@ export function Dashboard({ today, model, settings, rate, records, totals, navig
       <button onClick={() => open('transaction', { type: 'deposit' })}><Icon name="wallet" size={18} />Depósito</button>
       <button onClick={() => open('hand')}><Icon name="lab" size={18} />Mano rápida</button>
     </div>
-    {!widgets.includes('bankroll') && widgets.includes('performance') && <div className="period-switch" aria-label="Periodo financiero">
-      {PERIODS.map(([key, label]) => <button key={key} aria-pressed={period === key} onClick={() => setPeriod(key)}>{label}</button>)}
-    </div>}
-    {widgets.length === 0 && <Card><button onClick={() => open('settings')}>Elegir tarjetas de Inicio</button></Card>}
-    <div className="dashboard-grid">{widgets.map((key) => cards[key] && <div className={key === 'bankroll' ? 'full-width' : ''} key={key}>{cards[key]}</div>)}</div>
+    <div className="dashboard-grid">{widgets.map((key) => cards[key] && <div className={key === 'bankroll' || key === 'performance' ? 'full-width' : ''} key={key}>{cards[key]}</div>)}</div>
   </>
 }
 

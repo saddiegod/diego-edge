@@ -18,7 +18,21 @@ export function parseQuickPrices(value) {
   return prices
 }
 
-export const tournamentTitle = (format, game, buyIn) => [format, GAMES.find(([key]) => key === game)?.[1] ?? game, usd(buyIn)].join(' · ')
+export const gameLabel = (game) => GAMES.find(([key]) => key === game)?.[1] ?? (game || 'Modalidad sin registrar')
+export const tournamentTitle = (format, game, buyIn) => [gameLabel(game), format, usd(buyIn)].join(' · ')
+export const tournamentHeading = (item) => gameLabel(item.game) + ' · ' + usd(item.buyIn)
+
+export function tournamentDefaults(game, records, settings) {
+  const recent = records.filter(({ payload }) => payload.game === game && !payload.voided && !payload.archived)
+    .map((record) => [record.payload, record.payload.registeredAt ?? (record.revision === 1 ? record.updated_at : '') ?? ''])
+    .sort((a, b) => b[1].localeCompare(a[1]))[0]?.[0]
+  const preset = settings.gameDefaults?.[game]
+  return {
+    format: preset?.format || recent?.format || 'Classic',
+    speed: preset?.speed || recent?.speed || settings.defaultSpeed || 'Regular',
+    platform: preset?.platform || recent?.platform || settings.defaultPlatform || 'GGPoker',
+  }
+}
 
 export function tournamentState(item) {
   if (item.archived) return 'archived'
