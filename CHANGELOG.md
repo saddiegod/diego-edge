@@ -32,3 +32,10 @@
 - Capital guiado, gráfica interactiva, exposición mediante contadores y estadísticas de torneos separadas.
 - Laboratorio por tareas, Replay inmersivo, paleta de cartas y Academia con favoritos y progreso sincronizados.
 - Escalas rápidas, historial de bienestar, agenda por bloques, duplicación y búsqueda global.
+
+## diego. 0.4
+
+- Corregida la desaparición del historial de bankroll ante registros sin fecha. Nuevas series separadas de saldo y resultado de juego con conciliación informativa.
+- Formulario rápido de torneos reducido a importe y formato visible. Cierre de resultados parciales y pendientes sin perder bounties.
+- Replay incorpora borradores locales, paneles, unidades BB y reversión de cambios. Biblioteca con favoritos, revisiones y aprendizajes.
+- Análisis retrospectivo de decisiones con rangos ponderados, bloqueadores y motor de equity en un worker. Sin cambios de esquema en Supabase.

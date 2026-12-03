@@ -38,3 +38,10 @@ La instalación en iPhone, la configuración de Supabase alojado y el video para
 La base 0.2 se ejecutó en Chromium antes del rediseño. La suite 0.3 comprueba el registro de torneo con importe predefinido, importe personalizado y plantilla, el título automático, recuperación de borrador, cierre sin cobro con bounties intactos, reentradas, cola de resultados, selector gráfico de cartas, acceso global, calculadoras y edición de preferencias. Las pruebas de dominio cubren orden y validación de buy-ins, estados de torneo y conservación de la exposición al archivar.
 
 Validación completada en Chromium a 390 y 1366 px mediante `npm run test:browser`, con almacenamiento local de prueba y PostgreSQL. `DIEGO_SCREENSHOTS` guarda tomas por pantalla. El iPhone físico requiere una prueba independiente.
+
+## diego. 0.4
+
+- Dominio con 24 casos. Incluye serie vacía, una fecha, huecos, cientos de fechas, movimientos, archivado, exposición y cierre. La regresión reproduce un histórico sin fecha junto con movimientos válidos.
+- Cálculos contrastados con casos manuales descritos en `MATH.md`. Incluye enumeración exacta, simetría de Monte Carlo con semilla fija, bloqueadores, rangos ponderados y bote disputable ante un all-in mayor que el stack.
+- Navegador a 390 y 1366 px. Incluye gráficas, historial parcial, conciliación, formulario compacto, resultados parciales, Sin cobro con bounties, borrador tras recarga, cambio de unidad, análisis en worker y biblioteca. El dispositivo de prueba móvil es una emulación de Chromium.
+- Se conservan las pruebas de aislamiento por RLS, conflictos de revisión, exportación y restauración en PostgreSQL local, dos perfiles de navegador, uso sin conexión y PWA. La base alojada y un iPhone físico quedan pendientes de aceptación.

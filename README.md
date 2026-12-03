@@ -53,3 +53,13 @@ La versión 0.2 usa el mismo esquema y flujo de guardado que el Preview anterior
 - Laboratorio separa Replay, Biblioteca, Calculadoras, Academia y Entrenamiento. Los favoritos y revisiones de lecciones usan las preferencias sincronizadas. Los recordatorios de repaso permanecen locales.
 
 El Preview reusa las tablas, migraciones y variables de entorno de la versión anterior.
+
+## diego. 0.4
+
+**Inicio → Nuevo torneo** pide buy-in y formato. Puedes usar los valores recordados y abrir **Detalles adicionales** para cambiar plataforma, modalidad, velocidad, fecha o nombre. En **Sesiones → Pendientes**, «Sin cobro» registra cero de premio ordinario. «Guardar como pendiente» conserva datos parciales sin confirmar el resultado financiero.
+
+**Bankroll** separa la evolución del saldo disponible del resultado acumulado de juego. Puedes explorar ambas gráficas por fecha y comparar el saldo calculado con el saldo real de la cuenta. La conciliación se calcula en la pantalla y no crea movimientos.
+
+**Laboratorio → Replay** conserva en el dispositivo los borradores y el video. Una reconstrucción guardada se sincroniza con sus notas y, si la vinculaste, su referencia temporal. En **Biblioteca → Analizar esta mano**, elige un paso en tu turno. Puedes añadir un rango supuesto o dos cartas rivales para calcular equity heads-up y EV del call.
+
+El Preview reutiliza la configuración de la 0.3. Esta versión no requiere migraciones.

@@ -49,3 +49,14 @@ Producción continúa en espera de verificación de respaldo y aprobación. Esta
 | Bienestar y agenda | Escalas de un toque, historial, bloques diarios, duplicación y preferencias | Calendario semanal con arrastre, exportación, recordatorios remotos y verificación en iPhone físico |
 
 Producción sigue sujeta a la verificación y aprobación del corte.
+
+## 0.4
+
+| Área | Entregado | Pendiente |
+| --- | --- | --- |
+| Bankroll | Corrección del historial parcialmente fechado, saldo y beneficio separados, periodos y conciliación informativa | Conciliación con datos reales del usuario y recuperación verificable de fechas históricas |
+| Torneos y sesiones | Alta compacta, preferencias editables, resultados parciales, cola y estadísticas con cobertura indicada | Importación de historiales de salas |
+| Replay | Paneles, borrador local, unidades BB, historial de cambios y biblioteca con estados | Prueba en iPhone físico, borradores entre dispositivos y marcas independientes sincronizadas |
+| Análisis | Datos de la decisión, pot odds, SPR, equity, EV, outs y selector 13×13 | Equity multiway, ICM enlazado a datos completos del torneo y reglas excepcionales de sala |
+
+Academia, bienestar y agenda conservan sus funciones. Se pospone el póker virtual.
