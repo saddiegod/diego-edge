@@ -316,3 +316,15 @@ dialog::backdrop { background: #090a0ed9; }
 .series-summary dt { font-size: .75rem; color: var(--muted); }
 .series-summary dd { margin: .18rem 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
 .curve svg { background: none; overflow: hidden; }
+
+.replay-top { flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem; }
+.replay-top .period-switch { margin: 0; }
+.replay-workspace.replay-single { grid-template-columns: minmax(0, 1fr); }
+.poker-seat > button { padding-inline: .4rem; }
+
+.decision-card > summary { font-weight: 650; }
+.equity-inputs { display: grid; gap: .55rem; margin-bottom: .7rem; }
+.range-scroll { overflow-x: auto; max-width: 100%; }
+.range-matrix { display: grid; grid-template-columns: repeat(13, minmax(36px, 1fr)); gap: 2px; width: max(100%, 492px); }
+.range-matrix button { min-height: 42px; border-radius: 5px; padding: 0; font-size: .75rem; }
+.range-weights { overflow-wrap: anywhere; font-size: .8rem; color: var(--muted); }

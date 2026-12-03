@@ -221,6 +221,7 @@ function Workspace({ user, onError }) {
   }
 
   function closeEditor(saved, next) {
+    if (saved) dialog.context.afterSave?.()
     if (saved && next) {
       const completedIds = [...(dialog.context.completedIds ?? []), dialog.context.existing.id]
       const queuedIds = new Set(pending.map((item) => item.p_id))

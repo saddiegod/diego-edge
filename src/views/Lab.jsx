@@ -54,7 +54,6 @@ function Replay({ hands, open, scope, markDraft }) {
     savedSecond.current = library[entry.key]?.second ?? -1
     remember(entry, {})
     setRecording(entry)
-    markDraft(null)
   }
 
   function seek(change) {
@@ -81,7 +80,7 @@ function Replay({ hands, open, scope, markDraft }) {
   }
   return <Card title="Diego Replay" icon="sessions" className="replay-card">
     <label className="field"><span>Vincular una grabación local</span><input type="file" accept="video/*,.mkv" onChange={load} /></label>
-    <p className="muted">El video se queda en tu dispositivo. Vuelve a elegir el mismo archivo para recuperar sus marcas.</p>
+    {!recording && <p className="muted">Vuelve a elegir la grabación local para recuperar sus marcas.</p>}
     {recording && <>
       <video ref={video} src={recording.src} controls playsInline preload="metadata"
         onLoadedMetadata={() => {
@@ -162,8 +161,23 @@ export function Lab({ records, legacy, open, scope, initialView, settings, saveS
   const [view, setView] = useState(initialView?.startsWith('lesson:') ? 'academy' : initialView === 'pending' ? 'library' : initialView ?? 'replay')
   const [calc, setCalc] = useState('odds')
   const [immersive, setImmersive] = useState(false)
-  const [builder, setBuilder] = useState()
-  const [draftPoint, setDraftPoint] = useState(null)
+  const [panel, setPanel] = useState('both')
+  const draftKey = 'diego-reconstruction-' + scope
+  const [draft, setDraft] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(draftKey)) ?? {} } catch { return {} }
+  })
+  const [builderKey, setBuilderKey] = useState(0)
+  const { detail: builder, point: draftPoint } = draft
+  function rememberDraft(changes) {
+    const next = { ...draft, ...changes }
+    setDraft(next)
+    try { localStorage.setItem(draftKey, JSON.stringify(next)) } catch { /* The open draft remains usable. */ }
+  }
+  function clearDraft() {
+    setDraft({})
+    setBuilderKey((key) => key + 1)
+    try { localStorage.removeItem(draftKey) } catch { /* The open draft has already been cleared. */ }
+  }
   const [exercise, setExercise] = useState(null)
   const hands = records.filter(({ kind }) => kind === 'hand')
   const results = hands.filter(({ payload: item }) => {
@@ -185,17 +199,23 @@ export function Lab({ records, legacy, open, scope, initialView, settings, saveS
     </nav>
     <div className="dashboard-grid">
       <div hidden={view !== 'replay'} className={'full-width replay-stage' + (immersive ? ' immersive' : '')}>
-      <div className="replay-top"><button onClick={() => setImmersive(!immersive)}>{immersive ? 'Salir de pantalla completa' : 'Pantalla completa'}</button></div>
-      <div className="replay-workspace">
-        <Replay hands={hands} open={open} scope={scope} markDraft={setDraftPoint} />
-        <Card title="Mesa de reconstrucción" icon="lab">
+      <div className="replay-top">
+        <div className="period-switch" aria-label="Paneles de Replay">
+          {[['both', 'Video y mesa'], ['video', 'Video'], ['table', 'Mesa']].map(([key, label]) =>
+            <button key={key} aria-pressed={panel === key} onClick={() => setPanel(key)}>{label}</button>)}
+        </div>
+        <button onClick={() => setImmersive(!immersive)}>{immersive ? 'Salir de pantalla completa' : 'Pantalla completa'}</button>
+      </div>
+      <div className={'replay-workspace' + (panel === 'both' ? '' : ' replay-single')}>
+        <div hidden={panel === 'table'}><Replay hands={hands} open={open} scope={scope} markDraft={(point) => rememberDraft({ point })} /></div>
+        <div hidden={panel === 'video'}><Card title="Mesa de reconstrucción" icon="lab">
           {draftPoint && <p className="muted">{draftPoint.videoName} · {draftPoint.videoTime.toFixed(1)} s</p>}
-          <HandBuilder value={builder} update={setBuilder} />
+          <HandBuilder key={builderKey} value={builder} update={(detail) => rememberDraft({ detail })} />
           <div className="button-row">
-            <button className="primary" disabled={!builder} onClick={() => open('hand', { prefill: { ...draftPoint, detail: builder } })}>Guardar reconstrucción</button>
-            {builder && <button onClick={() => { setBuilder(undefined); setDraftPoint(null) }}>Nueva reconstrucción</button>}
+            <button className="primary" disabled={!builder} onClick={() => open('hand', { prefill: { ...draftPoint, detail: builder }, afterSave: clearDraft })}>Guardar reconstrucción</button>
+            {builder && <button onClick={() => { if (window.confirm('¿Descartar el borrador actual?')) clearDraft() }}>Descartar borrador</button>}
           </div>
-        </Card>
+        </Card></div>
       </div></div>
       {view === 'library' && <div className="full-width"><Card title="Biblioteca de manos" icon="note" action={<button className="text-button" onClick={() => open('hand')}>Registrar mano</button>}>
         <TextField label="Buscar por carta, posición, etiqueta o nota" value={search} onChange={(event) => setSearch(event.target.value)} type="search" />
