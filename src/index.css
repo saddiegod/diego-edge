@@ -310,3 +310,9 @@ dialog::backdrop { background: #090a0ed9; }
   .dialog-actions { position: sticky; bottom: -1px; background: var(--surface); padding-bottom: .35rem; z-index: 1; }
   .academy-layout { grid-template-columns: minmax(0,1fr); }
 }
+
+.series-summary { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin: .75rem 0; }
+.series-summary div { min-width: 4.6rem; }
+.series-summary dt { font-size: .75rem; color: var(--muted); }
+.series-summary dd { margin: .18rem 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.curve svg { background: none; overflow: hidden; }

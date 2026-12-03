@@ -139,14 +139,55 @@ test('la configuración de prueba excluye Supabase de producción y claves priva
   assert.equal(backendConfig({ VITE_SUPABASE_URL: 'https://fixture-diego.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: key }).key, key)
 })
 
-test('el gráfico arrastra el saldo anterior y recorta el periodo por fecha', async () => {
-  const { balanceHistory, financeWindow } = await import('../src/domain/finance.js')
-  const events = [{ day: '2026-10-01', balance: 1000 }, { day: '2026-12-02', balance: -500 }]
+test('el gráfico arrastra el saldo anterior y conserva datos fechados junto a historial sin fecha', async () => {
+  const { financialHistory, financeWindow } = await import('../src/domain/finance.js')
+  const events = [
+    { day: '2026-10-01', balance: 1000 },
+    { day: '2026-12-02', balance: -500 },
+    { day: '2026-12-02', balance: 50 },
+    { day: null, balance: 100 },
+    { day: '2026-02-30', balance: 200 },
+    { day: '2026-12-03', balance: 99 },
+  ]
   const window = financeWindow('2026-12-02', '7', events)
-  assert.deepEqual(balanceHistory(events, 5000, window), [
-    ['2026-11-26', 6000], ['2026-12-02', 6000], ['2026-12-02', 5500], ['2026-12-03', 5500],
-  ])
-  assert.equal(balanceHistory([{ day: null }], 5000, window), null)
+  assert.deepEqual(financialHistory(events, 5000, window), {
+    points: [['2026-12-02', 5550]], initial: 6000, final: 5550, minimum: 5550, maximum: 6000, undated: 2,
+  })
+  assert.equal(financialHistory(events, null, window), null)
+  assert.deepEqual(financialHistory([], 0, window).points, [])
+  assert.deepEqual(financialHistory(events.slice(0, 1), 5000, window).points, [])
+})
+
+test('beneficio de juego y bankroll divergen por movimientos, premios y exposición', async () => {
+  const { financialHistory, financeWindow } = await import('../src/domain/finance.js')
+  const base = [
+    record('transaction', { type: 'deposit', amount: 3000 }),
+    record('transaction', { type: 'withdrawal', day: '2026-12-01', amount: 1000 }),
+    record('transaction', { type: 'bonus', amount: 200 }),
+    record('transaction', { type: 'rakeback', amount: 50 }),
+    record('session', { cashResult: -50, endedAt: 1 }),
+  ]
+  const row = { ...tournament, archived: true, completed: false }
+  const model = ledger({ opening: 1000 }, [...base, record('tournament', row)], [])
+  const window = financeWindow(day, 'all', model.events)
+  assert.deepEqual(financialHistory(model.events, null, window, 'play').points, [[day, -50]])
+  assert.deepEqual(financialHistory(model.events, 1000, window).points, [['2026-12-01', 0], [day, 2675]])
+  const closed = ledger({ opening: 1000 }, [...base, record('tournament', { ...row, completed: true })], [])
+  assert.equal(closed.balance - model.balance, 775)
+  assert.equal(financialHistory(closed.events, null, window, 'play').final, 200)
+  assert.equal(ledger({ opening: 1000 }, [...base, record('tournament', { ...row, archived: false, completed: true })], []).balance, closed.balance)
+})
+
+test('la serie diaria conserva cientos de fechas con actividad sin rellenar huecos', async () => {
+  const { financialHistory } = await import('../src/domain/finance.js')
+  const { addDays } = await import('../src/domain/dates.js')
+  const start = '2024-01-01'
+  const events = Array.from({ length: 300 }, (_, i) => ({ day: addDays(start, i * 2), balance: 20 }))
+  const result = financialHistory(events, -50, { start, end: '2026-01-01' })
+  assert.equal(result.points.length, 300)
+  assert.deepEqual(result.points[1], ['2024-01-03', -10])
+  assert.equal(result.minimum, -50)
+  assert.equal(result.maximum, 5950)
 })
 
 test('beneficio por hora combina cash y torneos vinculados sin duplicar horas', async () => {

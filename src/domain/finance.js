@@ -31,9 +31,9 @@ export function wholeNumber(input, min, max, { optional = false } = {}) {
 }
 
 export function tournamentTotals(tournament) {
-  const entries = 1 + tournament.reentries
-  const cost = entries * tournament.buyIn + tournament.addOns
-  const awards = tournament.completed ? tournament.prize + tournament.bounty + tournament.otherPrizes : null
+  const entries = 1 + (tournament.reentries ?? 0)
+  const cost = entries * tournament.buyIn + (tournament.addOns ?? 0)
+  const awards = tournament.completed ? (tournament.prize ?? 0) + (tournament.bounty ?? 0) + (tournament.otherPrizes ?? 0) : null
   return { entries, cost, awards, net: awards === null ? null : awards - cost }
 }
 
@@ -69,8 +69,8 @@ export function legacyDay(row) {
 
 export function ledger(settings, records, legacy) {
   const events = []
-  function add(day, balance, profit, pending = false) {
-    events.push({ day, balance, profit, pending })
+  function add(day, balance, profit, pending = false, play = profit) {
+    events.push({ day, balance, profit, pending, play })
   }
   for (const row of legacy) {
     if (!row.archived && ['cash', 'tournament'].includes(row.type) && row.amount != null) {
@@ -88,7 +88,7 @@ export function ledger(settings, records, legacy) {
     if (kind === 'transaction') {
       const amount = item.type === 'withdrawal' ? -item.amount : item.amount
       const isTransfer = ['deposit', 'withdrawal'].includes(item.type)
-      add(item.day, amount, isTransfer ? 0 : amount)
+      add(item.day, amount, isTransfer ? 0 : amount, false, 0)
     }
   }
   const total = events.reduce((sum, item) => sum + item.balance, 0)
@@ -155,28 +155,34 @@ export function placementShare(place, fieldSize) {
 
 export function financeWindow(today, period, events) {
   const end = addDays(today, 1)
-  const first = events.reduce((earliest, item) => item.day && item.day < earliest ? item.day : earliest, today)
+  const first = events.reduce((earliest, item) => validDay(item.day) && item.day < earliest ? item.day : earliest, today)
   const start = period === 'all' ? first : period === 'year' ? today.slice(0, 4) + '-01' : addDays(today, 1 - Number(period))
   return { start, end, all: period === 'all' }
 }
 
-export function balanceHistory(events, opening, { start, end }) {
-  if (opening == null || events.some(({ day }) => !day)) return null
-  const earned = new Map()
-  let balance = opening
+export function financialHistory(events, opening, { start, end }, mode = 'balance') {
+  const changes = new Map()
+  let amount = mode === 'play' ? 0 : opening
+  if (amount == null) return null
+  let undated = 0
   for (const event of events) {
-    if (event.day < start) balance += event.balance
-    else if (event.day < end) earned.set(event.day, (earned.get(event.day) ?? 0) + event.balance)
+    const change = event[mode]
+    if (!Number.isSafeInteger(change) || change === 0) continue
+    if (!validDay(event.day)) undated += 1
+    else if (event.day < start) amount += change
+    else if (event.day < end) changes.set(event.day, (changes.get(event.day) ?? 0) + change)
   }
-  if (!earned.size) return []
-  const points = [[start, balance]]
-  for (const [day, change] of [...earned].sort(([a], [b]) => a.localeCompare(b))) {
-    points.push([day, balance])
-    balance += change
-    points.push([day, balance])
+  const initial = amount
+  let minimum = amount
+  let maximum = amount
+  const points = []
+  for (const [day, change] of [...changes].sort(([a], [b]) => a.localeCompare(b))) {
+    amount += change
+    minimum = Math.min(minimum, amount)
+    maximum = Math.max(maximum, amount)
+    points.push([day, amount])
   }
-  points.push([end, balance])
-  return points
+  return { points, initial, final: amount, minimum, maximum, undated }
 }
 
 export function coveredProfit(sessions, tournaments) {
