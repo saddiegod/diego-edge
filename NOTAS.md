@@ -65,3 +65,10 @@ Base auditada: `bc6fcee` en `saddiegod/diego-edge`.
 - El saldo, las métricas y el historial moderno comparten el mismo libro de operaciones. Los torneos modernos archivados permanecen en el saldo. Se conserva la exclusión anterior de los registros heredados archivados. Se excluyen anulaciones. Las filas heredadas pueden consultarse en el historial sin edición directa.
 - La vista por torneo conserva el contexto del saldo completo y muestra únicamente los puntos que contienen resultados de torneos confirmados. En un empate de hora o un cierre sin orden conocido, el detalle conserva todas las operaciones del grupo.
 - Se mantienen el flujo rápido de importe, formato y guardar, el motor retrospectivo y la protección del Preview. El acceso y la sincronización con datos reales de la cuenta se validan desde una sesión autorizada.
+
+## Decisiones de 0.6
+
+- El defecto visible en la captura de Inicio era usar el cierre financiero como curva de resultados. Se conservaron los cierres agrupados del Bankroll cuando el saldo intermedio era incierto. Rendimiento ahora usa una serie propia y conserva cada registro de torneo confirmado.
+- Los datos nuevos de secuencia, field y preferencias se guardan en campos opcionales del JSON existente. La fecha de edición no interviene en el orden. Se utiliza la primera revisión financiera como respaldo de alta.
+- Un torneo archivado con resultado financiero confirmado sigue contabilizado. Una anulación se excluye. Registros heredados sin desglose suficiente siguen consultables en el historial anterior.
+- La referencia de PokerCraft orientó la densidad y el eje por torneo. Los importes y el historial de las capturas del usuario no se importaron.

@@ -46,3 +46,10 @@
 - Historial filtrable y horas efectivas opcionales. Fecha de alta separada de la edición y tratamiento explícito de los datos históricos incompletos.
 - Totales de bankroll unificados, resultado financiero separado del beneficio de juego, conciliación y diseño más compacto.
 - Acceso directo a la primera decisión en Replay y al editor de la mano guardada. Sin cambios de esquema ni de producción.
+
+## diego. 0.6
+
+- Curva de beneficio independiente con un punto por torneo cerrado, selector visible y resumen diario.
+- Modalidad como clasificación principal y preferencias de formato, velocidad y plataforma por juego.
+- Comparación por modalidad, posición relativa, rivales superados, distribución, metas top y cobertura de cada métrica.
+- Orden manual por día y edición directa desde los puntos. Sin migraciones.

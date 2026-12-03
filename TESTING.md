@@ -51,3 +51,9 @@ Validación completada en Chromium a 390 y 1366 px mediante `npm run test:browse
 El escenario de seis movimientos se ejecuta en otra base PostgreSQL local creada por la suite. El saldo pasa por 10.00, 15.00, 14.00, 13.50, 21.50, 19.00 y 32.26 USD. El beneficio es 17.26 USD. La prueba exige siete puntos en la serie con apertura, cinco resultados en la vista de torneos y un punto en la vista diaria. También abre el depósito desde su punto y concilia el saldo.
 
 Se usa mouse a 1366 px y toque emulado a 390 px. La suite usa las mismas políticas RLS, escritura por RPC, revisiones y restauración local. Las pruebas de dominio abarcan fechas y horas desconocidas, simultaneidad, edición retroactiva, zonas horarias, saldos negativos, periodos vacíos, cientos de puntos y registros anulados o archivados.
+
+## diego. 0.6
+
+La muestra de ocho torneos del mismo día y sin hora produce, en dólares, 0.00, −1.00, −1.50, +1.50, −1.00, +7.00, +6.00, +5.75 y +17.26. El saldo final con $10 de capital y $5 de depósito es $32.26. La prueba usa datos ficticios en PostgreSQL local.
+
+Se verifican 0, 1, 8, 100 y 2,249 registros, límites de posiciones, empates de hora, orden manual, historial sin hora, filtros y separación de depósitos. El navegador comprueba la serie completa de 2,249 registros paginados y la exploración de los últimos 100. Las capturas e interacciones se prueban en Chromium a 390 y 1366 px con zonas horarias de dispositivo distintas. Safari físico queda pendiente.

@@ -67,3 +67,9 @@ Academia, bienestar y agenda conservan sus funciones. Se pospone el póker virtu
 - Registro y fecha efectiva separados. Para registros anteriores, se consulta la primera revisión financiera cuando existe. No se actualizan ni se rellenan fechas antiguas.
 - Replay abre el análisis en la primera decisión registrada del héroe y permite abrir el editor de la mano guardada. Continúan los borradores locales y las referencias del video sincronizadas con la mano.
 - Pendientes la comprobación en un iPhone físico y la reconstrucción manual de horas históricas cuando el usuario pueda verificarlas.
+
+## 0.6
+
+- Inicio y Estadísticas incorporan una curva independiente por torneo y una vista diaria. Comparación por modalidad, filtros y posiciones con cobertura explícita.
+- El cierre y el alta conservan los registros anteriores. El orden del día y el origen del field son campos opcionales del mismo JSON.
+- Importación manual de CSV evaluada y aplazada. Un futuro importador requerirá mapeo de columnas, vista previa, validación, detección de duplicados, confirmación y reporte por fila. Las capturas agregadas no contienen los registros para reconstruir el historial.

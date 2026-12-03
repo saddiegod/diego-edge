@@ -63,3 +63,9 @@ El Preview reusa las tablas, migraciones y variables de entorno de la versión a
 **Laboratorio → Replay** conserva en el dispositivo los borradores y el video. Una reconstrucción guardada se sincroniza con sus notas y, si la vinculaste, su referencia temporal. En **Biblioteca → Analizar esta mano**, elige un paso en tu turno. Puedes añadir un rango supuesto o dos cartas rivales para calcular equity heads-up y EV del call.
 
 El Preview reutiliza la configuración de la 0.3. Esta versión no requiere migraciones.
+
+## diego. 0.6
+
+En **Inicio** o **Sesiones → Estadísticas**, elige **Por torneo** o **Por día**. Rendimiento mide el neto de torneos cerrados. El saldo, los depósitos y los retiros se consultan en **Bankroll**.
+
+Al registrar un torneo selecciona primero la modalidad y después el buy-in. Configura los valores recordados de cada juego en **Preferencias → Registro y calendario → Preferencias por modalidad**. Para corregir la secuencia de un torneo, abre el punto y usa **Fecha y hora del resultado → Orden de este torneo en el día**.
