@@ -1,0 +1,69 @@
+# Diego
+
+| Fase | Entrega | Criterio de aceptación |
+| --- | --- | --- |
+| 0 | Auditoría y preparación | Inventario reproducible y respaldo antes de aplicar migraciones |
+| 1 | Identidad, PWA, acceso privado, navegación y sincronización | Instalación, acceso con cuenta existente y pruebas de aislamiento y reconexión |
+| 2 | Bankroll, torneos, sesiones | Conciliación en centavos, tiempo sin solapamientos y fórmulas probadas |
+| 3 | Mental y semana | Registros fechados, límites personales y comparación con el tiempo real |
+| 4 | Replay y manos | Video local, marcas temporales, biblioteca y validación de cartas y acciones |
+| 5 | Matemáticas | Hold’em primero, cálculos verificables y supuestos visibles |
+| 6 | Academia | Lecciones independientes, ejercicios originales y repaso de manos propias |
+| 7 | Investigación | Informes y varianza con incertidumbre y datos faltantes explícitos |
+| 8 | Póker virtual | Fichas virtuales cuando las fases anteriores sean estables |
+
+## Estado de la rama
+
+| Fase | Estado comprobado | Trabajo restante |
+| --- | --- | --- |
+| 0 | Repositorio, PWA original y esquema inferido del cliente auditados. | Políticas, respaldo y restauración de producción con acceso administrativo. |
+| 1 | Vistas, PWA, cuenta existente, cola y RLS verificados en desarrollo. | Ajuste de Auth, migración y aceptación en dos dispositivos reales. |
+| 2 | Movimientos, bankroll, exposición, sesiones, torneos, plantillas y calendario verificados. | Conciliar datos históricos con la cuenta real y ampliar estadísticas de rendimiento por hora, rachas y mesas finales. |
+| 3 | Calendario semanal, límite, diario, estado previo y pausa breve. | Hábitos configurables, evaluación posterior completa y recursos de juego responsable. |
+| 4 | Video local, marcas, biblioteca y registro rápido de Hold’em. | Constructor completo por calle, apuestas, botes laterales y validación de reglas. |
+| 5 | Pot odds y EV con equity aportada por el usuario. | Evaluador, equity, rangos ponderados, simulación e ICM. |
+| 6 | Ejercicio original independiente de pot odds. | Catálogo de lecciones, repaso y ejercicios con manos propias. |
+| 7–8 | Pendientes. Exportación inicial de datos disponible. | Restauración desde la interfaz, informes, investigación, simulación de varianza y póker virtual. |
+
+## 0.2
+
+| Área | Entregado | Pendiente |
+| --- | --- | --- |
+| Inicio y bankroll | Periodos, saldo histórico, métricas, capital inicial, tarjetas, comparación hipotética y límite por combinación | Conciliación con respaldo real antes del corte de producción |
+| Sesiones | Alta manual y cronómetro, acceso a torneos, edición de pendientes, mesas finales explícitas y rendimiento por hora con cobertura declarada | Importación histórica, métricas por hora filtrables y posiciones históricas |
+| Replay y biblioteca | Reanudación local, marcas, referencias, reconstrucción y ejercicios con manos guardadas | Sincronización de marcas independientes, varios formatos y persistencia de borradores entre dispositivos |
+| NLHE y motor | Acciones habituales, botes secundarios, evaluador, equity heads-up con combinaciones ponderadas, outs inmediatos, combinatoria, EV, SPR e ICM | Reglas de sala excepcionales, reparto de fichas impares, equity multiway y análisis configurable de rake/bounties |
+| Academia | Diez lecciones, entrenador inicial de pot odds y repaso opcional local | Ejercicios aleatorios adicionales y progreso entre dispositivos |
+| Mental | Evaluaciones, rutinas, pausa voluntaria y recursos | Histórico ampliado de tendencias y validación en dispositivo real |
+| Agenda e informes | Vista diaria/semanal, recurrencia, horarios, categorías propias, hábitos y resumen semanal/mensual | Exportación de informes, tendencias y agenda externa |
+
+Producción continúa en espera de verificación de respaldo y aprobación. Esta versión no incluye el juego virtual, un solver, captura automática, asistencia en vivo, multijugador ni monetización.
+
+## 0.3
+
+| Área | Entregado | Sigue pendiente |
+| --- | --- | --- |
+| Inicio y bankroll | Registro directo, gráfica navegable por fecha, capital guiado, movimientos, exposición, contadores y referencias | Conciliación con el respaldo real y verificación bancaria si se solicita |
+| Sesiones y torneos | Vistas internas, importes frecuentes, plantillas, cola de cierre, archivado y estadísticas agrupadas | Importación masiva de torneos y comparaciones avanzadas |
+| Laboratorio | Herramientas aisladas, espacio de Replay inmersivo, selectores de cartas y lecciones con progreso sincronizado | Equity multiway, reglas excepcionales de sala y sincronización de marcas independientes |
+| Bienestar y agenda | Escalas de un toque, historial, bloques diarios, duplicación y preferencias | Calendario semanal con arrastre, exportación, recordatorios remotos y verificación en iPhone físico |
+
+Producción sigue sujeta a la verificación y aprobación del corte.
+
+## 0.4
+
+| Área | Entregado | Pendiente |
+| --- | --- | --- |
+| Bankroll | Corrección del historial parcialmente fechado, saldo y beneficio separados, periodos y conciliación informativa | Conciliación con datos reales del usuario y recuperación verificable de fechas históricas |
+| Torneos y sesiones | Alta compacta, preferencias editables, resultados parciales, cola y estadísticas con cobertura indicada | Importación de historiales de salas |
+| Replay | Paneles, borrador local, unidades BB, historial de cambios y biblioteca con estados | Prueba en iPhone físico, borradores entre dispositivos y marcas independientes sincronizadas |
+| Análisis | Datos de la decisión, pot odds, SPR, equity, EV, outs y selector 13×13 | Equity multiway, ICM enlazado a datos completos del torneo y reglas excepcionales de sala |
+
+Academia, bienestar y agenda conservan sus funciones. Se pospone el póker virtual.
+
+## 0.5
+
+- Entregado el historial financiero por movimiento, por torneo cerrado y por día. El periodo Hoy permite consultar operaciones fechadas con hora de CDMX.
+- Registro y fecha efectiva separados. Para registros anteriores, se consulta la primera revisión financiera cuando existe. No se actualizan ni se rellenan fechas antiguas.
+- Replay abre el análisis en la primera decisión registrada del héroe y permite abrir el editor de la mano guardada. Continúan los borradores locales y las referencias del video sincronizadas con la mano.
+- Pendientes la comprobación en un iPhone físico y la reconstrucción manual de horas históricas cuando el usuario pueda verificarlas.

@@ -1,16 +1,65 @@
-# React + Vite
+# Diego
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+App personal de póker y organización semanal. El proyecto conserva React, Vite y el proyecto Supabase anterior. La navegación tiene cuatro áreas: Inicio, Sesiones, Laboratorio y Mental.
 
-Currently, two official plugins are available:
+## Desarrollo
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Node 22.12+ y npm.
 
-## React Compiler
+```sh
+npm ci
+npm run dev
+npm test
+npm run lint
+npm run build
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Configura una base aislada con `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en `.env.local`. El build queda sin conexión si faltan los valores. El proyecto Supabase de producción solo se admite en un build de Vercel **Production** de `main` con sus variables configuradas explícitamente.
 
-## Expanding the ESLint configuration
+## Despliegue y migración
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Sigue [STAGING.md](STAGING.md) para activar el despliegue Preview con una base separada y verificar el respaldo de producción. Los flujos de navegador se prueban contra PostgreSQL local con Auth y HTTP simulados. La versión anterior conserva sus tablas hasta un corte validado.
+
+El respaldo de la interfaz JSON y el CSV son exportaciones de aplicación. La restauración completa se comprueba desde el respaldo de la base en un proyecto aparte.
+
+## Instalación y offline
+
+En Safari para iPhone selecciona Compartir → Agregar a pantalla de inicio. En Edge o Chrome de escritorio, usa la opción de instalar la app. El service worker guarda los recursos de la interfaz. IndexedDB mantiene una copia vinculada a la cuenta, la cola de registros y el borrador del cronómetro. Se sincroniza al volver a conectar, volver a la pestaña o pulsar Sincronizar ahora.
+
+Los registros pendientes aparecen en Configuración. Los balances usan datos confirmados. Al cerrar sesión se solicita confirmación si quedan cambios locales y se limpia la copia de lectura de la cuenta. Los pendientes se conservan para el siguiente inicio de esa misma cuenta.
+
+Diego Replay utiliza un archivo que se elige localmente. Al volver a abrir el módulo hay que vincularlo de nuevo para recuperar las marcas. Solo se guardan metadatos de vinculación y tiempos. La reproducción depende de los códecs del navegador.
+
+Un widget de pantalla de inicio en iOS requeriría una extensión de una app con [WidgetKit](https://developer.apple.com/documentation/WidgetKit/Creating-a-Widget-Extension). En Windows, Edge documenta [widgets para PWA](https://learn.microsoft.com/en-us/microsoft-edge/progressive-web-apps/how-to/widgets) con Adaptive Cards y un service worker compatible. Diego ofrece tarjetas configurables dentro de Inicio.
+
+## Documentación
+
+[Fases](ROADMAP.md) · [Decisiones y auditoría](NOTAS.md) · [Evidencia](SCIENCE.md) · [Fórmulas](MATH.md) · [Pruebas](TESTING.md) · [Cambios](CHANGELOG.md)
+
+## Diego 0.2
+
+Inicio filtra el historial por 7, 30 o 90 días, año natural y periodo completo. Configuración permite fijar capital inicial, reserva, límites y ordenar tarjetas. Sesiones incluye acceso a sus torneos y a la evaluación posterior. Mental reúne agenda diaria y semanal, hábitos, protocolos e informes.
+
+Laboratorio es para después de jugar. Incluye Replay local, una reconstrucción NLHE de hasta nueve jugadores, biblioteca y Academia. Las cartas desconocidas permanecen vacías. El reproductor recupera su posición al volver a seleccionar el archivo en el mismo dispositivo. La base sincroniza manos y sus referencias, mientras que el video, las marcas sin mano, el último punto visto y los recordatorios de estudio se quedan en el dispositivo.
+
+La versión 0.2 usa el mismo esquema y flujo de guardado que el Preview anterior. Conserva la URL, la clave publicable y la configuración de entorno que ya configuraste. El [procedimiento de Preview](STAGING.md) sigue siendo el punto de partida si cambias de proyecto de pruebas.
+
+## diego. 0.3
+
+- **Nuevo torneo** en Inicio abre el panel rápido. Elige el buy-in y pulsa **Guardar**. Si dejas el nombre vacío, se forma con el formato y el importe. Fecha, comisión, plataforma, reentradas y otros campos están en **Detalles opcionales**.
+- Personaliza los importes y su orden en **Configuración → Editar preferencias → Registro y calendario**. Desde **Sesiones → Torneos → Filtros y plantillas** puedes crear, editar, ordenar y quitar plantillas.
+- **Sesiones → Pendientes** abre un formulario corto de cierre. **Sin cobro** pone en cero el premio ordinario. **Guardar y abrir siguiente** avanza sin volver a la lista.
+- En escritorio, **Ctrl/Cmd+K** abre el buscador. En móvil también está en la barra superior. Cerrar un formulario con la X deja un borrador que puedes retomar en la misma pestaña. **Cancelar** descarta explícitamente.
+- Laboratorio separa Replay, Biblioteca, Calculadoras, Academia y Entrenamiento. Los favoritos y revisiones de lecciones usan las preferencias sincronizadas. Los recordatorios de repaso permanecen locales.
+
+El Preview reusa las tablas, migraciones y variables de entorno de la versión anterior.
+
+## diego. 0.4
+
+**Inicio → Nuevo torneo** pide buy-in y formato. Puedes usar los valores recordados y abrir **Detalles adicionales** para cambiar plataforma, modalidad, velocidad, fecha o nombre. En **Sesiones → Pendientes**, «Sin cobro» registra cero de premio ordinario. «Guardar como pendiente» conserva datos parciales sin confirmar el resultado financiero.
+
+**Bankroll** separa la evolución del saldo disponible del resultado acumulado de juego. Puedes explorar ambas gráficas por fecha y comparar el saldo calculado con el saldo real de la cuenta. La conciliación se calcula en la pantalla y no crea movimientos.
+
+**Laboratorio → Replay** conserva en el dispositivo los borradores y el video. Una reconstrucción guardada se sincroniza con sus notas y, si la vinculaste, su referencia temporal. En **Biblioteca → Analizar esta mano**, elige un paso en tu turno. Puedes añadir un rango supuesto o dos cartas rivales para calcular equity heads-up y EV del call.
+
+El Preview reutiliza la configuración de la 0.3. Esta versión no requiere migraciones.
