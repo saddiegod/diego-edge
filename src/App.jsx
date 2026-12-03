@@ -16,6 +16,7 @@ import { Mental } from './views/Mental.jsx'
 import { useTimer } from './data/useTimer.js'
 import { Brand, Card, Dialog, Empty, Icon, PageHeading, TextField } from './views/ui.jsx'
 
+const ImportTournaments = lazy(() => import('./views/ImportTournaments.jsx').then(({ ImportTournaments }) => ({ default: ImportTournaments })))
 const Sessions = lazy(() => import('./views/Sessions.jsx').then(({ Sessions }) => ({ default: Sessions })))
 const Lab = lazy(() => import('./views/Lab.jsx').then(({ Lab }) => ({ default: Lab })))
 
@@ -279,7 +280,7 @@ function Workspace({ user, onError }) {
     try { await deleteSnapshot(user.id) } catch { onError('No se pudo limpiar la copia local de este dispositivo.') }
   }
 
-  const selected = page === 'bankroll' ? 'home' : page
+  const selected = page === 'bankroll' || page === 'import' ? 'home' : page
   return <div className="app-shell" data-text={settings.textSize} style={{ '--accent': settings.accent }}>
     <aside className="rail">
       <Brand />
@@ -313,8 +314,11 @@ function Workspace({ user, onError }) {
           <button onClick={() => void workspace.refresh()}>Reintentar</button>
         </details>}
         {page === 'home' && <Dashboard origins={snapshot?.origins} {...{ today, model, settings, rate, records, totals, navigate, open, startNow }} />}
+        {page === 'import' && <Suspense fallback={<p className="notice" role="status">Abriendo importador…</p>}>
+          <ImportTournaments owner={user.id} today={today} back={() => navigate(subview === 'sessions' ? 'sessions' : 'home')} />
+        </Suspense>}
         {page === 'bankroll' && <Bankroll {...{ model, settings, open, rate, today }} />}
-        {page === 'sessions' && <Suspense fallback={<p className="notice" role="status">Abriendo Sesiones…</p>}><Sessions key={subview ?? 'summary'} initialView={subview} records={records} origins={snapshot?.origins} legacy={snapshot?.sessions} timer={timer} today={today} open={open} settings={settings} /></Suspense>}
+        {page === 'sessions' && <Suspense fallback={<p className="notice" role="status">Abriendo Sesiones…</p>}><Sessions key={subview ?? 'summary'} initialView={subview} records={records} origins={snapshot?.origins} onImport={() => navigate('import', 'sessions')} legacy={snapshot?.sessions} timer={timer} today={today} open={open} settings={settings} /></Suspense>}
         {page === 'lab' && <Suspense fallback={<p className="notice" role="status">Abriendo Laboratorio…</p>}><Lab key={subview ?? 'replay'} initialView={subview} saveSettings={(changes) => save('settings', { ...settings, ...changes }, currentSettings ?? { id: settingsId, revision: 0 })} settingsPending={pending.some((item) => item.p_id === settingsId)} {...{ settings }} scope={user.id} records={records} legacy={snapshot?.sessions} open={open} /></Suspense>}
         {page === 'mental' && <Mental records={records} habits={snapshot?.habits} {...{ today, settings, model, open }} />}
         {page === 'settings' && <Settings {...workspace} {...{ user, open, today, logout }} />}

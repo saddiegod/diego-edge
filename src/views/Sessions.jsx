@@ -173,7 +173,7 @@ function ResultsBreakdown({ rows }) {
   </div>
 }
 
-export function Sessions({ records, origins, legacy, timer, today, open, settings, initialView }) {
+export function Sessions({ records, origins, legacy, timer, today, open, settings, initialView, onImport }) {
   const [view, setView] = useState(initialView ?? 'summary')
   const [selectedSession, setSelectedSession] = useState(null)
   const [month, setMonth] = useState(today.slice(0, 7))
@@ -184,7 +184,7 @@ export function Sessions({ records, origins, legacy, timer, today, open, setting
   const show = (next) => { setSelectedSession(null); setView(next) }
   const historic = (legacy ?? []).filter((row) => ['cash', 'tournament'].includes(row.type)).slice().reverse()
   return <>
-    <PageHeading title="Sesiones" subtitle="Tiempo de juego, torneos y decisiones." />
+    <PageHeading title="Sesiones" subtitle="Tiempo de juego, torneos y decisiones."><button onClick={onImport}>Importar torneos</button></PageHeading>
     <nav className="section-nav" aria-label="Vistas de Sesiones">
       {Object.entries({ summary: 'Resumen', sessions: 'Sesiones', tournaments: 'Torneos', stats: 'Estadísticas', pending: 'Pendientes' }).map(([key, label]) =>
         <button key={key} aria-current={view === key ? 'page' : undefined} onClick={() => show(key)}>{label}{key === 'pending' && pending.length > 0 && ' · ' + pending.length}</button>)}

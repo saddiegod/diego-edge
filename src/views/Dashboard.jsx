@@ -55,6 +55,7 @@ export function Dashboard({ today, model, settings, rate, records, origins, tota
     <PageHeading title="Inicio" subtitle={dayLabel(today)} />
     <div className="home-actions" aria-label="Accesos de Inicio">
       <button className="primary" onClick={() => open('tournament')}><Icon name="plus" size={18} />Nuevo torneo</button>
+      <button onClick={() => navigate('import')}><Icon name="sessions" size={18} />Importar torneos</button>
       <button onClick={startNow}><Icon name="time" size={18} />Iniciar sesión de juego</button>
       <button onClick={() => open('transaction', { type: 'deposit' })}><Icon name="wallet" size={18} />Depósito</button>
       <button onClick={() => open('hand')}><Icon name="lab" size={18} />Mano rápida</button>

@@ -390,3 +390,23 @@ dialog::backdrop { background: #090a0ed9; }
   .compact-performance .tournament-metrics dd { font-size: 1rem; }
   .performance-controls [aria-label="Periodo de rendimiento"] button { padding-inline: .43rem; }
 }
+
+.import-workspace { min-width: 0; }
+.import-workspace > * { min-width: 0; }
+.import-table-fieldset { padding: 0; border: 0; margin: 0; }
+.import-table { width: 100%; border-collapse: collapse; text-align: left; }
+.import-table :is(th,td) { padding: .65rem .55rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.import-table th { color: var(--muted); font-size: .8rem; }
+.import-table td { min-width: 142px; }
+.import-table td:last-child { min-width: 210px; }
+.import-table small { display: block; padding-top: .18rem; overflow-wrap: anywhere; }
+.import-table :is(select,input:not([type="checkbox"])) { min-width: 0; }
+.import-row-edit { margin: .35rem 0; }
+.import-edit-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: .4rem; }
+.import-warnings { overflow-wrap: anywhere; }
+@media (max-width: 650px) {
+  .import-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .import-table tbody, .import-table tr, .import-table td { display: block; }
+  .import-table tr { padding-block: .5rem; border-bottom: 1px solid var(--line); }
+  .import-table td { min-width: 0; padding: .25rem 0; border: 0; }
+}

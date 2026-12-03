@@ -36,3 +36,33 @@ export const queueWrite = (write) => transact('writes', 'readwrite', (table) => 
 export const removeWrite = (mutation) => transact('writes', 'readwrite', (table) => table.delete(mutation))
 export const readTimer = (owner) => transact('drafts', 'readonly', (table) => table.get(owner))
 export const writeTimer = (owner, value) => transact('drafts', 'readwrite', (table) => value ? table.put(value, owner) : table.delete(owner))
+
+const importDemoKey = (owner) => 'synthetic-import:' + owner
+export const readImportDemo = (owner) => transact('drafts', 'readonly', (table) => table.get(importDemoKey(owner)))
+
+export async function changeImportDemo(owner, apply) {
+  const database = await openCache()
+  const key = importDemoKey(owner)
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = database.transaction('drafts', 'readwrite')
+      const table = tx.objectStore('drafts')
+      const request = table.get(key)
+      let result
+      let failure
+      request.onsuccess = () => {
+        try {
+          result = apply(request.result)
+          table.put(result, key)
+        } catch (error) {
+          failure = error
+          tx.abort()
+        }
+      }
+      tx.oncomplete = () => resolve(result)
+      tx.onabort = () => reject(failure ?? tx.error ?? new Error('No se pudo guardar el lote de prueba.'))
+    })
+  } finally {
+    database.close()
+  }
+}
