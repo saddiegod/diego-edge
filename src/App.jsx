@@ -12,6 +12,8 @@ import { ledger } from './domain/finance.js'
 import { activeRecords, weekTotals } from './domain/planning.js'
 import { Bankroll, Dashboard } from './views/Dashboard.jsx'
 import { Editor } from './views/Editors.jsx'
+import { PersonalSpace } from './views/PersonalSpace.jsx'
+import { isPersonalDocument } from './domain/personal.js'
 import { Mental } from './views/Mental.jsx'
 import { useTimer } from './data/useTimer.js'
 import { Brand, Card, Dialog, Empty, Icon, PageHeading, TextField } from './views/ui.jsx'
@@ -21,7 +23,7 @@ const Sessions = lazy(() => import('./views/Sessions.jsx').then(({ Sessions }) =
 const Lab = lazy(() => import('./views/Lab.jsx').then(({ Lab }) => ({ default: Lab })))
 
 const NAVIGATION = [
-  ['home', 'Inicio'], ['sessions', 'Sesiones'], ['lab', 'Laboratorio'], ['mental', 'Mental'],
+  ['home', 'Hoy', 'home'], ['agenda', 'Agenda', 'sessions'], ['mental', 'Bienestar', 'mental'], ['poker', 'Póker', 'chart'],
 ]
 const ACTIONS = [
   ['tournament', 'Registrar torneo', 'chart'], ['session', 'Registrar sesión', 'sessions'],
@@ -169,7 +171,7 @@ function Workspace({ user, onError }) {
   const [today, setToday] = useState(dayAt)
   const workspace = useWorkspace(user.id)
   const timer = useTimer(user.id)
-  const rate = useExchangeRate()
+  const rate = useExchangeRate(page === 'bankroll' || page === 'poker')
   const { snapshot, pending, loaded, status, save } = workspace
 
   useEffect(() => {
@@ -179,7 +181,10 @@ function Workspace({ user, onError }) {
 
   const currentSettings = snapshot?.records?.find(({ kind }) => kind === 'settings')
   const settings = { ...legacyPreferences(user), ...currentSettings?.payload }
-  const records = activeRecords(snapshot?.records ?? []).slice().sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+  const rawRecords = snapshot?.records
+  const privateRows = (rawRecords ?? []).filter(isPersonalDocument)
+  const documents = Object.fromEntries(privateRows.map(row => [row.payload.personalDocument, row]))
+  const records = activeRecords(rawRecords ?? []).filter(row => !isPersonalDocument(row)).sort((a, b) => b.updated_at.localeCompare(a.updated_at))
   const model = ledger(settings, records, snapshot?.sessions ?? [], snapshot?.origins ?? [])
   model.available = Boolean(snapshot?.records && snapshot?.sessions)
   if (!model.available) model.balance = null
@@ -280,13 +285,14 @@ function Workspace({ user, onError }) {
     try { await deleteSnapshot(user.id) } catch { onError('No se pudo limpiar la copia local de este dispositivo.') }
   }
 
-  const selected = page === 'bankroll' || page === 'import' ? 'home' : page
+  const pokerPages = [['poker', 'Resumen'], ['sessions', 'Sesiones'], ['bankroll', 'Bankroll'], ['lab', 'Laboratorio']]
+  const selected = [...pokerPages.map(([key]) => key), 'import'].includes(page) ? 'poker' : page
   return <div className="app-shell" data-text={settings.textSize} style={{ '--accent': settings.accent }}>
     <aside className="rail">
       <Brand />
       <nav aria-label="Secciones principales">
-        {NAVIGATION.map(([key, label]) => <button key={key} aria-current={selected === key ? 'page' : undefined} onClick={() => navigate(key)}>
-          <Icon name={key} /><span>{label}</span>
+        {NAVIGATION.map(([key, label, icon]) => <button key={key} aria-current={selected === key ? 'page' : undefined} onClick={() => navigate(key)}>
+          <Icon name={icon} /><span>{label}</span>
         </button>)}
       </nav>
       <button className="rail-settings" aria-current={page === 'settings' ? 'page' : undefined} onClick={() => navigate('settings')}>
@@ -296,8 +302,9 @@ function Workspace({ user, onError }) {
     <div className="app-main">
       <header className="topbar">
         <span className="top-brand"><Brand /></span>
-        <button className="sync-button" onClick={() => navigate('settings')}>
+        <button className="sync-button" aria-label={pending.length ? pending.length + ' pendiente(s)' : status} onClick={() => navigate('settings')}>
           <span className={status === 'Sincronizado' ? 'status-dot ready' : 'status-dot'} />
+          <span className="sync-compact" aria-hidden="true">{pending.length ? 'Cola · ' + pending.length : status === 'Sincronizado' ? 'Al día' : status === 'Sin conexión' ? 'Sin red' : status === 'Sincronizando…' ? 'En curso' : 'Estado'}</span>
           <span className="sync-detail">{pending.length ? pending.length + ' pendiente(s)' : status}</span>
         </button>
         <button className="icon-button mobile-settings" onClick={() => navigate('settings')} aria-label="Configuración"><Icon name="settings" /></button>
@@ -313,9 +320,13 @@ function Workspace({ user, onError }) {
           {Object.keys(snapshot.errors).map((key) => <p key={key}>{({ sessions: 'Sesiones históricas', habits: 'Diario y hábitos anteriores', records: 'Registros de Diego', origins: 'Fechas de registro financiero' })[key]}</p>)}
           <button onClick={() => void workspace.refresh()}>Reintentar</button>
         </details>}
-        {page === 'home' && <Dashboard origins={snapshot?.origins} {...{ today, model, settings, rate, records, totals, navigate, open, startNow }} />}
+        {['home', 'agenda'].includes(page) && <PersonalSpace key={page} {...{ page, today, records, rawRecords, documents, pending, model, open, navigate }}
+          conflicts={workspace.conflicts} settings={settings} saveBatch={workspace.saveBatch} initialView={settings.calendarView} />}
+        {selected === 'poker' && <nav className="section-nav poker-navigation" aria-label="Área de póker">{pokerPages.map(([key, label]) =>
+          <button key={key} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)}>{label}</button>)}</nav>}
+        {page === 'poker' && <Dashboard origins={snapshot?.origins} {...{ today, model, settings, rate, records, totals, navigate, open, startNow }} />}
         {page === 'import' && <Suspense fallback={<p className="notice" role="status">Abriendo importador…</p>}>
-          <ImportTournaments owner={user.id} today={today} back={() => navigate(subview === 'sessions' ? 'sessions' : 'home')} />
+          <ImportTournaments owner={user.id} today={today} back={() => navigate(subview === 'sessions' ? 'sessions' : 'poker')} />
         </Suspense>}
         {page === 'bankroll' && <Bankroll {...{ model, settings, open, rate, today }} />}
         {page === 'sessions' && <Suspense fallback={<p className="notice" role="status">Abriendo Sesiones…</p>}><Sessions key={subview ?? 'summary'} initialView={subview} records={records} origins={snapshot?.origins} onImport={() => navigate('import', 'sessions')} legacy={snapshot?.sessions} timer={timer} today={today} open={open} settings={settings} /></Suspense>}

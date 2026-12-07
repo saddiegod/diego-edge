@@ -4,7 +4,8 @@ import { FinanceChart, FinanceHistory } from './FinanceChart.jsx'
 import { TournamentPerformance } from './TournamentPerformance.jsx'
 import { addDays, dayLabel, minutesLabel } from '../domain/dates.js'
 import { exposure, financialHistory, financeWindow, financialClass, usd, wholeNumber, centsFrom } from '../domain/finance.js'
-import { categoryKey, categoryLabel, isScheduled } from '../domain/planning.js'
+import { dayEntries } from '../domain/personal.js'
+import { categoryKey, categoryLabel } from '../domain/planning.js'
 import { Card, Empty, Field, Icon, MoneyField, PageHeading, TextField } from './ui.jsx'
 
 const PERIODS = [['today', 'Hoy'], ['7', '7 días'], ['30', '30 días'], ['90', '90 días'], ['year', 'Año'], ['all', 'Todo']]
@@ -12,10 +13,10 @@ const resolutions = { movements: 'Por movimiento', tournaments: 'Por torneo cerr
 
 export function Dashboard({ today, model, settings, rate, records, origins, totals, navigate, open, startNow }) {
   const activities = records.filter(({ kind }) => kind === 'activity')
-  const todayItems = activities.filter(({ payload }) => isScheduled(payload, today))
+  const todayItems = dayEntries(activities, today)
   const latestCheckin = records.find(({ kind, payload }) => kind === 'checkin' && payload.day === today)
   const activityNext = Array.from({ length: 7 }, (_, i) => addDays(today, i + 1))
-    .map((day) => ({ day, record: activities.find(({ payload }) => isScheduled(payload, day)) }))
+    .map((day) => ({ day, record: dayEntries(activities, day).find(e => e.state === 'pending') }))
     .find(({ record }) => record)
   const rateLabel = model.balance != null && rate
     ? new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(model.balance * rate.mxn / 100)
@@ -35,24 +36,24 @@ export function Dashboard({ today, model, settings, rate, records, origins, tota
     </Card>,
     performance: <TournamentPerformance compact {...{ records, origins, today, open }}
       action={<button className="text-button" onClick={() => navigate('sessions', 'stats')}>Ver estadísticas</button>} />,
-    time: <Card title="Tiempo esta semana" icon="time" action={<button className="text-button" onClick={() => navigate('mental', 'agenda')}>Ver semana <Icon name="arrow" size={15} /></button>}>
+    time: <Card title="Tiempo esta semana" icon="time" action={<button className="text-button" onClick={() => navigate('agenda')}>Ver semana <Icon name="arrow" size={15} /></button>}>
       <TimeRow label="Póker" actual={totals.poker.actual} reference={settings.limit} limit />
       <TimeRow label="Estudio" actual={totals.study.actual + totals.review.actual}
         reference={totals.study.planned + totals.review.planned} />
     </Card>,
     today: <Card title="Hoy" icon="sessions" action={<button className="text-button" onClick={() => open('activity')}>Añadir actividad</button>}>
-      {todayItems.length ? <ul className="plain-list">{todayItems.map((record) =>
-        <li key={record.id}><button className="record-button" onClick={() => open('activity', { existing: record })}><span><strong>{record.payload.title}</strong><span>{categoryLabel(categoryKey(record.payload))} · {minutesLabel(record.payload.planned)}</span></span></button></li>)}</ul>
+      {todayItems.length ? <ul className="plain-list">{todayItems.map((entry) =>
+        <li key={entry.record.id + entry.source}><button className="record-button" onClick={() => open('activity', { existing: entry.record })}><span><strong>{entry.title}</strong><span>{categoryLabel(categoryKey(entry.record.payload))} · {minutesLabel(entry.planned)}</span></span></button></li>)}</ul>
         : <Empty>Sin actividades para hoy.</Empty>}
-      {activityNext && <p className="subtle-line">Próxima · {dayLabel(activityNext.day)} · {activityNext.record.payload.title}</p>}
+      {activityNext && <p className="subtle-line">Próxima · {dayLabel(activityNext.day)} · {activityNext.record.title}</p>}
     </Card>,
     readiness: <Card title="Antes de jugar" icon="mental" action={<button className="text-button" onClick={() => open('checkin')}>Registrar estado</button>}>
-      {latestCheckin ? <p className="muted">Registraste tu estado de hoy. Puedes revisarlo en Mental.</p> : <Empty>Tu estado de hoy está por registrar.</Empty>}
+      {latestCheckin ? <p className="muted">Registraste tu estado de hoy. Puedes revisarlo en Bienestar.</p> : <Empty>Tu estado de hoy está por registrar.</Empty>}
       <button className="text-button" onClick={() => navigate('lab', 'pending')}>{pendingHands} {pendingHands === 1 ? 'mano por revisar' : 'manos por revisar'}</button>
     </Card>,
   }
   return <>
-    <PageHeading title="Inicio" subtitle={dayLabel(today)} />
+    <PageHeading title="Póker" subtitle={dayLabel(today)} />
     <div className="home-actions" aria-label="Accesos de Inicio">
       <button className="primary" onClick={() => open('tournament')}><Icon name="plus" size={18} />Nuevo torneo</button>
       <button onClick={() => navigate('import')}><Icon name="sessions" size={18} />Importar torneos</button>

@@ -20,7 +20,7 @@ export async function createTestDatabase({ seedLegacy = true } = {}) {
       ('${owner}', '{"base_capital": {"poker": 50}}'),
       ('${other}', '{}');
   `)
-  for (const file of ['staging_legacy.sql', 'migrations/202612020001_diego_records.sql', 'migrations/202612020002_diego_write_guards.sql']) {
+  for (const file of ['staging_legacy.sql', 'migrations/202612020001_diego_records.sql', 'migrations/202612020002_diego_write_guards.sql', 'migrations/202612070001_personal_documents.sql']) {
     await db.exec(await sqlFile(file))
   }
   if (seedLegacy) await db.exec(`

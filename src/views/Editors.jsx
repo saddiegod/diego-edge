@@ -336,11 +336,13 @@ const collectors = {
   activity(form, item) {
     if (!valueOf(form, 'title')) throw new Error('Escribe el nombre de la actividad.')
     if (form.has('actual')) {
-      return { ...item, completed: { ...item.completed, [valueOf(form, 'occurrence')]: optionalWhole(form, 'actual', 0, 10080) ?? 0 } }
+      const day = requireDay(valueOf(form, 'occurrence'))
+      return { ...item, occurrences: { ...item.occurrences, [day]: { ...item.occurrences?.[day], state: 'done' } },
+        completed: { ...item.completed, [day]: optionalWhole(form, 'actual', 0, 10080) ?? 0 } }
     }
     const category = valueOf(form, 'category')
-    return { title: valueOf(form, 'title'), category, customCategory: category === 'other' ? valueOf(form, 'customCategory') : '',
-      time: valueOf(form, 'activityTime'), habit: form.has('habit'), repeat: valueOf(form, 'repeat') || false,
+    return { ...item, priority: form.has('priority'), allDay: form.has('allDay'), note: valueOf(form, 'activityNote'), title: valueOf(form, 'title'), category, customCategory: category === 'other' ? valueOf(form, 'customCategory') : '',
+      time: form.has('allDay') ? '' : valueOf(form, 'activityTime'), habit: form.has('habit'), repeat: valueOf(form, 'repeat') || false,
       day: requireDay(valueOf(form, 'day')), planned: wholeNumber(valueOf(form, 'planned'), 1, 1440), completed: item.completed ?? {} }
   },
   checkin(form) {
@@ -458,6 +460,11 @@ export function Editor({ kind, context, today, records, close, save, settings, a
             <option value="">Una vez</option><option value="daily">Diaria</option><option value="weekly">Semanal</option>
           </select></Field>
         </div>
+        <details className="disclosure"><summary>Prioridad y detalles</summary>
+          <label className="check"><input type="checkbox" name="priority" defaultChecked={item.priority} />Prioridad del día</label>
+          <label className="check"><input type="checkbox" name="allDay" defaultChecked={item.allDay} />Todo el día</label>
+          <Field label="Notas"><textarea name="activityNote" maxLength="2000" defaultValue={item.note} /></Field>
+        </details>
         <label className="check"><input type="checkbox" name="habit" defaultChecked={item.habit ?? Boolean(context.habit)} />Seguir como hábito</label>
       </>)}
       {kind === 'hand' && <>

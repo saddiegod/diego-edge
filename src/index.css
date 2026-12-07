@@ -410,3 +410,62 @@ dialog::backdrop { background: #090a0ed9; }
   .import-table tr { padding-block: .5rem; border-bottom: 1px solid var(--line); }
   .import-table td { min-width: 0; padding: .25rem 0; border: 0; }
 }
+
+/* Personal workspace */
+.today-page { max-width: 1020px; margin-inline: auto; }
+.today-heading,.today-next,.personal-toolbar,.agenda-date header,.layout-option { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+.today-heading { margin-bottom:1.5rem; }
+.today-heading time { color:var(--muted); text-transform:capitalize; font-size:.93rem; }
+.today-heading h1 { margin:.4rem 0 0; line-height:1.06; letter-spacing:-.06em; font-size:clamp(2.3rem,4.5vw,4.3rem); overflow-wrap:anywhere; }
+.today-next { border:1px solid #39473e; border-radius:18px; padding:clamp(1.1rem,3vw,2.3rem); background:linear-gradient(115deg,#222d25,#191d1b 76%); }
+.today-next span { color:#b6c9bb; font-size:.82rem; }
+.today-next h2 { margin:.4rem 0; font-size:clamp(1.35rem,2.5vw,2.1rem); font-weight:550; letter-spacing:-.035em; overflow-wrap:anywhere; }
+.today-next p { margin:.4rem 0 0; color:var(--muted); }
+.today-next button,.today-actions button { display:inline-flex; align-items:center; gap:.55rem; justify-content:center; }
+.today-next button { flex:none; }
+.today-actions { display:flex; gap:.5rem; flex-wrap:wrap; margin:1rem 0 1.6rem; }
+.today-actions button { background:transparent; }
+.today-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.85rem; }
+.today-cards .wide { grid-column:1/-1; }
+.personal-reading { font-size:1.12rem; }
+.personal-toolbar { flex-wrap:wrap; margin-block:1rem; }
+.personal-days { display:grid; gap:.75rem; }
+.personal-days.week { grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); align-items:start; }
+.agenda-date { padding:.9rem 1.1rem; background:var(--surface); border:1px solid var(--line); border-radius:14px; min-width:0; }
+.agenda-date.current { border-color:#67796a; }
+.agenda-date h2 { font-size:1rem; text-transform:capitalize; }
+.agenda-date>small,.day-list small,.month-grid small { color:var(--muted); }
+.day-list { list-style:none; padding:0; margin:.3rem 0; }
+.day-list li { display:flex; align-items:center; gap:.55rem; border-top:1px solid var(--line); }
+.day-list li:first-child { border-top:0; }
+.day-list .day-check { min-width:42px; min-height:44px; padding:0; background:transparent; border:0; }
+.day-check span { display:inline-flex; align-items:center; justify-content:center; border:1px solid #75867b; width:20px; height:20px; border-radius:50%; }
+.day-check.done span { color:#101713; background:#b6cebc; }
+.day-item { flex:1; text-align:left; min-width:0; padding:.65rem .1rem; background:transparent; border:0; }
+.day-item strong,.day-item small { display:block; overflow-wrap:anywhere; }
+.day-item small { margin-top:.24rem; font-size:.76rem; }
+.priority-mark { color:#c9b797; font-size:.7rem; }
+.month-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; text-align:center; }
+.month-grid button { display:flex; align-items:center; justify-content:space-around; min-height:50px; padding:.22rem; }
+.month-grid button[aria-current] { border-color:var(--accent); }
+.routine-step,.occurrence-controls { margin:0; border:1px solid var(--line); border-radius:10px; padding:.8rem; display:grid; gap:.7rem; min-width:0; }
+.routine-step legend { color:var(--muted); padding:0 .4rem; }
+.layout-option { gap:.45rem; }
+.layout-option label { flex:1; }
+.reschedule { display:grid; gap:.6rem; }
+@media (max-width:650px) {
+  .today-next { align-items:flex-start; flex-direction:column; gap:.85rem; }
+  .today-cards { grid-template-columns:minmax(0,1fr); }
+  .today-actions { display:grid; grid-template-columns:1fr 1fr; }
+  .today-actions button { justify-content:flex-start; }
+  .personal-toolbar { align-items:flex-start; }
+  .month-grid button { min-width:0; }
+}
+.weekly-time { margin-top:1rem; }
+.sync-compact { display:none; }
+.today-heading time,.agenda-date h2 { text-transform:none; }
+.today-heading time::first-letter,.agenda-date h2::first-letter { text-transform:uppercase; }
+@media (max-width:440px) {
+  .sync-button .sync-detail { display:none; }
+  .sync-compact { display:inline; font-size:.76rem; }
+}

@@ -1,3 +1,4 @@
+import { documentIds } from '../../src/domain/personal.js'
 import { PGlite } from '@electric-sql/pglite'
 import assert from 'node:assert/strict'
 import { asUser, createTestDatabase, other, owner, saveRecord, sqlFile } from './testDatabase.mjs'
@@ -45,12 +46,23 @@ assert.equal((await asUser(db, other, (tx) => tx.query('select * from public.ses
 assert.equal((await asUser(db, owner, (tx) => tx.query('select * from public.sessions'))).rows.length, 3)
 await assert.rejects(asUser(db, owner, (tx) => tx.exec('delete from public.daily_habits')), /permission denied/)
 
+const profile = { p_id: documentIds.profile, p_kind: 'journal', p_revision: 0, p_mutation: crypto.randomUUID(),
+  p_payload: { personalDocument: 'profile', data: { name: 'Muestra' }, day: '2025-02-03', note: 'Ficha de perfil privado' } }
+await asUser(db, owner, tx => saveRecord(tx, profile))
+assert.equal(await asUser(db, other, tx => saveRecord(tx, { ...profile, p_revision: 1, p_mutation: crypto.randomUUID() })), null)
+assert.equal((await asUser(db, other, tx => tx.query('select id from public.diego_records where id=$1', [profile.p_id]))).rows.length, 0)
+assert.equal((await db.query('select * from public.diego_ledger_history where record_id=$1', [profile.p_id])).rows.length, 0)
+
+for (const invalid of [{ ...profile.p_payload, data: { weight: 'abc' } }, { day: '2025-02-03', note: 'Old client' }]) {
+  await assert.rejects(asUser(db, owner, tx => saveRecord(tx, { ...profile, p_revision: 1, p_mutation: crypto.randomUUID(), p_payload: invalid })), /constraint/)
+}
 const before = (await db.query(await sqlFile('verify_legacy_copy.sql'))).rows
 const backup = await db.dumpDataDir()
 const restored = new PGlite({ loadDataDir: backup })
 assert.deepEqual((await restored.query(await sqlFile('verify_legacy_copy.sql'))).rows, before)
 assert.equal((await asUser(restored, owner, (tx) => tx.query('select * from public.diego_ledger_history'))).rows.length, 2)
 assert.equal((await asUser(restored, other, (tx) => tx.query('select * from public.diego_ledger_history'))).rows.length, 0)
+assert.deepEqual((await asUser(restored, owner, tx => tx.query('select payload from public.diego_records where id=$1', [profile.p_id]))).rows[0].payload, profile.p_payload)
 await restored.close()
 await db.close()
 console.log('PostgreSQL local: RLS, RPC, reintentos, revisiones, protección heredada y respaldo restaurado pasan.')

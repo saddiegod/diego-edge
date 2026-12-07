@@ -32,7 +32,11 @@ export const readSnapshot = (owner) => transact('snapshots', 'readonly', (table)
 export const writeSnapshot = (owner, snapshot) => transact('snapshots', 'readwrite', (table) => table.put(snapshot, owner))
 export const deleteSnapshot = (owner) => transact('snapshots', 'readwrite', (table) => table.delete(owner))
 export const readWrites = (owner) => transact('writes', 'readonly', (table) => table.index('owner').getAll(owner))
-export const queueWrite = (write) => transact('writes', 'readwrite', (table) => table.add(write))
+export const queueWrites = (writes) => transact('writes', 'readwrite', (table) => {
+  // One IndexedDB transaction, including the final request returned to transact.
+  const requests = writes.map(write => table.add(write))
+  return requests.at(-1)
+})
 export const removeWrite = (mutation) => transact('writes', 'readwrite', (table) => table.delete(mutation))
 export const readTimer = (owner) => transact('drafts', 'readonly', (table) => table.get(owner))
 export const writeTimer = (owner, value) => transact('drafts', 'readwrite', (table) => value ? table.put(value, owner) : table.delete(owner))

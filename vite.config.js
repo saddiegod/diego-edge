@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => {
           name: 'diego.',
           short_name: 'diego.',
           lang: 'es-MX',
-          description: 'Bankroll, sesiones y planificación personal',
+          description: 'Agenda, rutinas personales, bienestar y estudio de póker',
           theme_color: '#101114',
           background_color: '#101114',
           display: 'standalone',

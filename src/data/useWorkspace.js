@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { queueWrite, readSnapshot, readWrites, removeWrite, writeSnapshot } from './cache.js'
+import { queueWrites, readSnapshot, readWrites, removeWrite, writeSnapshot } from './cache.js'
 import { fetchSnapshot, sendWrite } from './repository.js'
 
 export function useWorkspace(owner) {
@@ -118,15 +118,18 @@ export function useWorkspace(owner) {
     }
   }, [owner])
 
-  const save = useCallback(async (kind, payload, existing) => {
-    const write = {
+  const saveBatch = useCallback(async (entries) => {
+    if (!entries.length) return
+    const writes = entries.map(({ kind, payload, existing }) => ({
       owner, p_id: existing?.id ?? crypto.randomUUID(), p_kind: kind, p_payload: payload,
       p_revision: existing?.revision ?? 0, p_mutation: crypto.randomUUID(), queuedAt: Date.now(),
-    }
-    await queueWrite(write)
-    setPending((items) => [...items, write])
+    }))
+    await queueWrites(writes)
+    setPending(items => [...items, ...writes])
     void trigger.current?.(true)
   }, [owner])
+
+  const save = useCallback((kind, payload, existing) => saveBatch([{ kind, payload, existing }]), [saveBatch])
 
   const discard = useCallback(async (mutation) => {
     await removeWrite(mutation)
@@ -135,5 +138,5 @@ export function useWorkspace(owner) {
   }, [])
 
   const refresh = useCallback(() => trigger.current?.(), [])
-  return { snapshot, pending, conflicts, loaded, status, save, refresh, discard }
+  return { snapshot, pending, conflicts, loaded, status, save, saveBatch, refresh, discard }
 }

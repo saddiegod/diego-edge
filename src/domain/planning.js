@@ -1,5 +1,7 @@
 import { addDays, instantAt, mergedTime, weekOf } from './dates.js'
 
+import { occurrences } from './personal.js'
+
 export const CATEGORIES = {
   poker: 'Póker', study: 'Estudio de póker', review: 'Revisión de manos',
   university: 'Universidad', work: 'Trabajo', exercise: 'Ejercicio',
@@ -20,11 +22,7 @@ export function readiness(flags = {}, context = {}) {
 }
 
 export function isScheduled(activity, day) {
-  if (day < activity.day) return false
-  if (activity.repeat === 'daily') return true
-  if (!activity.repeat) return day === activity.day
-  const delta = (Date.parse(day) - Date.parse(activity.day)) / 86400000
-  return delta % 7 === 0
+  return occurrences(activity, day).length > 0
 }
 
 export const activeRecords = (records, kind) =>
@@ -42,8 +40,11 @@ export function weekTotals(day, activities, sessions) {
     const key = categoryKey(payload)
     const category = byCategory[key] ??= { planned: 0, actual: 0 }
     for (const current of days) {
-      if (isScheduled(payload, current)) category.planned += payload.planned
-      if (payload.category !== 'poker') category.actual += payload.completed?.[current] ?? 0
+      for (const event of occurrences(payload, current)) {
+        category.planned += event.planned ?? 0
+        if (payload.category !== 'poker') category.actual += event.actual ?? 0
+      }
+      if (!isScheduled(payload, current) && !payload.occurrences?.[current]?.day && payload.category !== 'poker') category.actual += payload.completed?.[current] ?? 0
     }
   }
   byCategory.poker.actual = mergedTime(intervalsFor(sessions), instantAt(start + 'T00:00'), instantAt(end + 'T00:00')) / 60000
@@ -58,15 +59,18 @@ export function periodActivityTotals(start, end, records) {
   const totals = { study: 0, planned: 0, logged: 0, habitDone: 0, habitPlanned: 0 }
   for (const { payload: item } of activities) {
     for (let day = start; day < end; day = addDays(day, 1)) {
-      const duration = item.completed?.[day]
-      if (isScheduled(item, day)) {
-        totals.planned += item.planned
-        if (item.habit) totals.habitPlanned += 1
+      const events = occurrences(item, day)
+      for (const event of events) {
+        totals.planned += event.planned ?? 0
+        if (item.habit) {
+          totals.habitPlanned += 1
+          if (event.state === 'done') totals.habitDone += 1
+        }
       }
-      if (duration == null) continue
+      const duration = events.length ? events.reduce((n, e) => n + (e.actual ?? 0), 0)
+        : (item.occurrences?.[day]?.day ? 0 : item.completed?.[day] ?? 0)
       totals.logged += duration
       if (['study', 'review'].includes(item.category)) totals.study += duration
-      if (item.habit && duration > 0 && isScheduled(item, day)) totals.habitDone += 1
     }
   }
   return totals

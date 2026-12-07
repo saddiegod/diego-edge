@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 
 const key = 'diego:USD-MXN:v1'
-export function useExchangeRate() {
+export function useExchangeRate(enabled) {
   const [rate, setRate] = useState(() => {
     try { return JSON.parse(localStorage.getItem(key)) } catch { return null }
   })
   useEffect(() => {
+    if (!enabled) return
     let controller
     async function refresh() {
       controller?.abort()
@@ -30,6 +31,6 @@ export function useExchangeRate() {
       controller?.abort()
       window.removeEventListener('online', refresh)
     }
-  }, [])
+  }, [enabled])
   return rate
 }
