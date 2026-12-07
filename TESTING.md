@@ -64,3 +64,12 @@ Se verifican 0, 1, 8, 100 y 2,249 registros, límites de posiciones, empates de 
 - Casos de Hold’em, PLO, Short Deck, Bounty Hunters, T$, tickets, líneas discrepantes, campos ausentes, bolsa global, archivo sin marca y ZIP inválido o sobredimensionado.
 - Duplicado por plataforma e ID canónico, actualización idéntica sin aplicar cambios, fusión manual confirmada, reversión de actualización y rechazo de reversión con revisiones posteriores.
 - Navegador con varios TXT, ZIP, edición, recarga del historial local y reversión. La cantidad de torneos de PostgreSQL no cambia al ejecutar la importación sintética.
+
+## Bloque A · Diego 0.8
+
+La referencia 0.7 pasó las 37 pruebas de dominio, lint, build, PostgreSQL local y navegador antes del cambio. Se mantienen las aserciones de las gráficas, Replay, importador sintético, exportaciones y reintentos. Las pruebas de navegación ahora entran a esas pantallas desde Póker.
+
+- **Dominio**. Calendarios diario/semanal/mensual, año bisiesto, series antiguas semanales, traslado de dos ocurrencias a una fecha, prioridad, estado independiente de los minutos, solapamientos, claves idempotentes y distribución inicial.
+- **PostgreSQL**. RPC y revisión de propietario, aislamiento entre dos UUID, rechazo de sesión anónima, perfil ajeno invisible y perfil ausente del historial financiero. La restauración de prueba recupera el perfil y su contenido. La migración adicional rechaza documentos inválidos y el reemplazo por una nota plana.
+- **Navegador**. Crear y editar una rutina, aplicarla dos veces, añadir un hábito, completarlo, sustituir y mover una actividad, omitirla, cambiar la distribución de Hoy y recuperar los cambios tras recargar. Dos contextos Chromium de la misma cuenta comparan los datos. Se prueba una escritura offline y su confirmación posterior en el otro contexto. Las tablas financieras de la prueba personal quedan vacías.
+- **Capturas**. Usar `DIEGO_SCREENSHOTS=/ruta npm run test:browser` para guardar las vistas de Hoy y Agenda a 390 y 1366 px. Las pruebas usan una cuenta ficticia, PostgreSQL local y Auth/HTTP simulados. Chromium verifica instalabilidad y recursos offline. La instalación en un iPhone físico, el servicio Supabase remoto y Push con pantalla bloqueada requieren verificación independiente.

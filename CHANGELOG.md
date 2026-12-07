@@ -59,3 +59,11 @@
 - Importación masiva en modo de prueba desde TXT o ZIP con vista editable y comprobación de duplicados.
 - Cálculos de coste, comisiones, resultados de efectivo y posiciones con separación de T$ y tickets.
 - Confirmación y reversión de lotes locales. Importación de archivos oficiales deshabilitada.
+
+## Diego 0.8 · fundamentos personales
+
+- Hoy, Agenda, Bienestar y Póker con navegación móvil y de escritorio.
+- Perfil privado opcional, orden y visibilidad de tarjetas por cuenta. Bankroll optativo en Hoy.
+- Tres rutinas editables aplicables a una fecha, hábitos de un toque, prioridades y excepciones por ocurrencia.
+- Agenda diaria, semanal y mensual con comparación de minutos, aviso de solapamiento, reprogramación y sustitución.
+- Conservación de las herramientas de póker, la exportación y la cola offline. Validación adicional de los documentos privados preparada para staging.

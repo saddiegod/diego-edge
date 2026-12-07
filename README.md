@@ -1,6 +1,15 @@
 # Diego
 
-App personal de póker y organización semanal. El proyecto conserva React, Vite y el proyecto Supabase anterior. La navegación tiene cuatro áreas: Inicio, Sesiones, Laboratorio y Mental.
+Aplicación privada para organizar el día, cuidar hábitos y estudiar póker. Entra en **Hoy** para elegir una rutina o añadir una actividad. **Agenda** reúne el calendario y los hábitos. **Bienestar** conserva el diario, los registros y la pausa voluntaria. **Póker** abre el bankroll, los torneos, las sesiones, el laboratorio y el importador sintético.
+
+## Empezar con Diego 0.8
+
+1. En **Hoy → Configurar mi perfil**, guarda solo los campos que quieras. Es opcional.
+2. Abre **Mis rutinas**, elige un tipo de día, ajusta sus actividades y pulsa **Aplicar rutina**. Puedes elegir otra fecha. «Solo guardar plantilla» la conserva para más adelante.
+3. El círculo junto a una actividad marca esa ocurrencia como hecha. Toca su nombre para registrar los minutos reales, omitirla, sustituirla o moverla a otra fecha.
+4. En **Personalizar Hoy** puedes ocultar o reordenar tarjetas y activar el resumen de bankroll. La distribución se sincroniza con tu cuenta.
+
+React, Vite, Supabase y Vercel continúan en el mismo proyecto. Consulta [privacidad](PRIVACY.md), [estado de bienestar](HEALTH.md), [entrenamiento](TRAINING.md), [notificaciones](NOTIFICATIONS.md) y [diseño](DESIGN.md). Las rutas citadas para versiones anteriores corresponden a su navegación histórica.
 
 ## Desarrollo
 

@@ -23,3 +23,17 @@ Quedan pendientes la revisión de otras intervenciones, la bibliografía especí
 - **Ejercicio.** La revisión paraguas de Singh y colaboradores encontró beneficios promedio sobre cognición, memoria y función ejecutiva en poblaciones y programas diversos. Incluir movimiento en la agenda es una extrapolación prudente. [Referencia](https://pubmed.ncbi.nlm.nih.gov/40049759/).
 - **Regulación emocional.** El metaanálisis de Webb, Miles y Sheeran encontró diferencias según la estrategia y su aplicación. La sugerencia de parar y reconsiderar una decisión más tarde se usa como estrategia personal. [Referencia](https://pubmed.ncbi.nlm.nih.gov/22582737/).
 - **Juego responsable.** El reporte incluye acceso a recursos oficiales de México. La pausa y las escalas de registro son decisiones de autocuidado, sin puntuación diagnóstica. [Recursos](https://juegosysorteos.gob.mx/es/Juegos_y_Sorteos/Preguntas_de_Ludopatia_).
+
+## Lectura para los bloques personales · 7 de diciembre de 2026
+
+| Tema | Fuente y población | Uso y límite en Diego |
+| --- | --- | --- |
+| Movimiento | [OMS, recomendaciones para adultos](https://www.who.int/initiatives/behealthy/physical-activity/) y [guía actualizada](https://www.who.int/europe/publications/i/item/9789240014886) | Marco poblacional. Las duraciones de las plantillas son editables y no se usan como dosis personalizadas. |
+| Peso y alimentación | [CDC](https://www.cdc.gov/healthy-weight-growth/losing-weight/) y [NIDDK](https://www.niddk.nih.gov/health-information/weight-management/adult-overweight-obesity/eating-physical-activity), orientación pública para adultos | Metas personales y cambios graduales. El perfil no calcula un déficit ni establece un plazo. |
+| Sueño | [Consenso AASM/SRS](https://pmc.ncbi.nlm.nih.gov/articles/PMC4434546/) sobre sueño regular en adultos | Orientación poblacional de siete o más horas en adultos sanos de 18–60 años. Un autorregistro aislado no determina una necesidad individual. |
+| Pausas | [Albulescu et al., metaanálisis](https://doi.org/10.1371/journal.pone.0272460), tareas de estudio o trabajo | Efectos pequeños en vigor y fatiga. El efecto agregado sobre rendimiento fue incierto. |
+| Cognición y movimiento | [Singh et al., revisión de revisiones](https://pubmed.ncbi.nlm.nih.gov/40049759/), poblaciones y programas diversos | Los resultados agregados sobre cognición no predicen el cambio de una persona ni justifican prometer transferencia a su trabajo diario. |
+| Emociones y estrés | [Webb et al., metaanálisis experimental](https://pubmed.ncbi.nlm.nih.gov/22582737/) y [OMS, guía de autoayuda](https://www.who.int/publications/i/item/9789240003927) | Las estrategias, el contexto y los resultados medidos varían. El diario es voluntario. No se calcula una puntuación clínica. |
+| Alcohol | [NIAAA, Rethinking Drinking](https://rethinkingdrinking.niaaa.nih.gov/thinking-about-change), recurso educativo para adultos | Registrar y planificar cambios son opciones personales. Este bloque no prescribe reducción ni implementa desintoxicación. |
+
+Las etiquetas de prioridad y los tipos de día representan preferencias de organización. Las referencias orientan la revisión de contenidos para bloques posteriores y no validan clínicamente la aplicación.

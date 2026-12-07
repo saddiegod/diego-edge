@@ -63,3 +63,7 @@ Referencias: Michael Acevedo, *Modern Poker Theory*, «Pot Odds and Outs», «St
 - El buy-in de la muestra suma 92 centavos de entrada y 8 de comisión. Dos entradas cuestan $2.00 e incluyen $0.16 de comisión. El premio individual es $0.00. El neto en efectivo es −$2.00 y el ROI en efectivo, −100%.
 - Posición relativa = 80 ÷ 494 = 16.19%. Rivales superados = (494 − 80) ÷ (494 − 1) = 83.98%. El resultado se contabiliza como un torneo y dos entradas.
 - El premio individual se toma de las líneas que identifican al jugador o resumen sus cobros. Se ignora la bolsa global. T$, tickets y premios no monetarios se conservan con su clasificación original y no incrementan el saldo USD. Un premio en otra moneda requiere un importe USD confirmado para poder calcular el neto en dólares.
+
+## Organización personal en 0.8
+
+El tiempo planificado suma la duración de las ocurrencias del periodo. El tiempo realizado suma los minutos registrados explícitamente. Completar con un toque mantiene la duración real desconocida. Una ocurrencia trasladada se cuenta en su fecha de destino, incluso si otra repetición de la misma serie coincide allí. El cronómetro de póker conserva su método de unión de intervalos. El perfil y las plantillas no alimentan las series financieras.

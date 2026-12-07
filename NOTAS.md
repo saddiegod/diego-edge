@@ -80,3 +80,13 @@ Base auditada: `bc6fcee` en `saddiegod/diego-edge`.
 - Una fecha de inicio del archivo se conserva como fecha local declarada. La hora se guarda sin inferir zona horaria ni fin del torneo. La clasificación ausente permanece vacía.
 - Cada lote se aplica en una transacción local y se identifica por plataforma e ID original. Una coincidencia con un registro manual requiere confirmación. Las reversiones anulan altas nuevas o restauran las versiones anteriores y se rechazan si una revisión posterior afectó el lote.
 - Sin cambios en las tablas, la configuración de Supabase o producción.
+
+## Auditoría y decisiones de 0.8
+
+Se partió de 4042d20. Agenda, hábitos, estados previos, informes y diario estaban juntos en Mental. Inicio mezclaba calendario y bankroll, y varias vistas filtraban por recurrencia sin distinguir la fecha original de una excepción. Se extrajo una agenda común por ocurrencia para Hoy, calendario y cómputo de tiempos. La navegación del laboratorio, el libro y los motores de torneo y matemáticas se conservaron.
+
+Las actividades siguen en registros privados activity. La fecha de origen identifica la repetición. La excepción puede cambiar título, estado y fecha de destino sin sobrescribir el resto de la serie. Se admiten dos repeticiones en un mismo destino. El lote de una rutina entra completo en una transacción IndexedDB. Cada paso usa un ID derivado de plantilla, fecha y paso. La confirmación remota sucede por fila mediante la RPC anterior. Un conflicto se mantiene en la cola. Reaplicar conserva las actividades que ya existen, incluso si se editaron por separado.
+
+El perfil, el orden de tarjetas y cada plantilla tienen revisiones independientes bajo el tipo de documento privado existente. No se mezclan con los settings que generan revisiones financieras. Los valores de perfil se introducen manualmente. Solo se consulta el tipo de cambio desde las pantallas que lo muestran. En una reversión a 0.7 pueden aparecer las etiquetas de las fichas entre las notas. La validación adicional de 0.8 impide que ese cliente sobrescriba el contenido estructurado.
+
+Se mantienen los archivos históricos del repositorio, incluidos los vacíos accidentales, para evitar cambios ajenos al bloque. La expresión de duraciones y excepciones en un JSON por serie queda sujeta al límite de tamaño de fila del esquema. Una serie que se mantenga varios años puede requerir separar sus ocurrencias en registros independientes. La zona de la agenda sigue siendo CDMX. La zona de notificaciones por viaje se diseñó para el bloque C.

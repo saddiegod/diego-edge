@@ -36,3 +36,20 @@ Antes de cambiar producción, genera un respaldo y restaúralo en un proyecto se
 3. En el proyecto restaurado, ejecuta **verify_legacy_copy.sql** y compara conteos y huellas del mismo punto de corte. Comprueba el acceso con la cuenta propietaria en esa copia. Desde una segunda cuenta verifica el aislamiento. Si las huellas difieren o falta acceso, detén el corte.
 4. En la copia restaurada, aplica las dos migraciones de `supabase/migrations`. Ejecuta otra vez la verificación. Las tablas `sessions` y `daily_habits` conservan sus filas, IDs y relaciones. Revisa el script [protect_legacy_after_cutover.sql](supabase/protect_legacy_after_cutover.sql) en esa copia. Dicho script bloquea las modificaciones directas de esas tablas desde la app anterior y corresponde al corte posterior, con autorización.
 5. Coordina el corte de producción después de aprobar el Preview y la restauración. La versión antigua intenta borrar hábitos y notas al cambiar de día, así que confirma que no permanece abierta durante el corte. Toma un respaldo reciente y conserva el despliegue previo como referencia. Aplicar un respaldo sobre producción puede descartar escrituras posteriores al punto de corte.
+
+## Bloque A · validación de documentos en el Preview existente
+
+Hoy, el perfil y la agenda funcionan con el esquema 0.7. La tercera migración añade comprobaciones SQL para el perfil y las plantillas, y protege las fichas frente a ediciones de clientes anteriores. Ya se probó en PostgreSQL desechable. No genera filas, no cambia RLS y no reescribe el histórico. No ejecutar en producción durante la evaluación del Preview.
+
+1. En Supabase, selecciona **el proyecto de pruebas ya conectado a Preview**. Confirma la referencia con la URL configurada para Preview en Vercel. Conserva un respaldo del proyecto de prueba antes de cambiar el esquema.
+2. En **SQL Editor → New query**, pega el archivo [202612070001_personal_documents.sql](supabase/migrations/202612070001_personal_documents.sql) completo y pulsa **Run** una vez.
+3. Abre otra consulta y ejecuta la comprobación de solo lectura. Debe devolver una fila con el nombre indicado. La restricción se aplica a las escrituras nuevas aunque el histórico quede sin escanear.
+
+```sql
+select conname, convalidated
+from pg_constraint
+where conrelid = 'public.diego_records'::regclass
+  and conname = 'diego_personal_document_shape';
+```
+
+4. Abre el Preview con la cuenta de pruebas. Guarda una rutina desde Hoy y comprueba que aparece en Agenda al abrir la misma cuenta en otro dispositivo. Para probar la cola, cambia una actividad sin conexión y vuelve a conectar. El estado de la barra superior y **Configuración → Sincronización** indican la confirmación.
