@@ -79,3 +79,17 @@ Academia, bienestar y agenda conservan sus funciones. Se pospone el póker virtu
 - Importación de prueba de múltiples TXT y ZIP, vista editable, conciliación por identificador más plataforma, revisión de coincidencias manuales e historial reversible.
 - Se reutilizan el libro financiero, las estadísticas y la gráfica en un espacio aislado con datos sintéticos.
 - Pendiente la autorización de GGPoker para el alcance específico de importación personal desde PokerCraft. Cualquier futura activación requiere revisar también el alcance del almacenamiento y la sincronización. El importador de prueba funciona localmente.
+
+## Evolución personal desde 0.8
+
+| Bloque | Versión | Entrega y puerta para avanzar |
+| --- | --- | --- |
+| A | 0.8 | Hoy, perfil opcional privado, rutinas, hábitos, agenda y acceso al módulo de póker. Verificar desde dos sesiones y con PostgreSQL aislado. |
+| B | 0.9 | Coach en casa, evaluación voluntaria, técnica revisada, progresión, peso y alimentación sencilla. Verificar seguridad y audio antes de publicar. |
+| C | 0.10 | Focus, Recovery, temporizadores persistentes y Web Push con prueba de entrega, cancelación y horario silencioso. |
+| D | 0.11 | Sueño, registro emocional independiente, diario estructurado, alcohol y evidencia accesible. |
+| E | 0.12 | Proyectos, tareas, objetivos y tiempo vinculado. |
+| F | 0.13 | Informes y tendencias descriptivas con cobertura de datos y exportación privada. |
+| G | 1.0 | Restauración ensayada, seguridad, rendimiento, accesibilidad y pruebas en dispositivos reales antes de un corte autorizado. |
+
+Estas fases sustituyen las prioridades del primer roadmap. El importador sigue en su entorno sintético y la academia conserva su alcance.
