@@ -21,6 +21,9 @@ function useSubmit(action) {
 export function ProfileDialog({ data = {}, commit, close }) {
   const { busy, error, submit } = useSubmit(async form => {
     const values = Object.fromEntries([...form].map(([k, v]) => [k, v.trim()]))
+    for (const key of ['age', 'height', 'weight', 'goalWeight']) {
+      if (values[key]) values[key] = String(Number(values[key]))
+    }
     await commit('profile', values)
     close()
   })

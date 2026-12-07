@@ -272,7 +272,7 @@ function Workspace({ user, onError }) {
     } else {
       await save(kind, payload, existing)
     }
-    setNotice('Guardado en este dispositivo. Consulta el estado de sincronización en Configuración.')
+    setNotice(['home', 'agenda'].includes(page) ? '' : 'Guardado en este dispositivo. Consulta el estado de sincronización en Configuración.')
   }
 
   async function logout() {

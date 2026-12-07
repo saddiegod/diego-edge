@@ -23,6 +23,7 @@ export function PersonalSpace({ page, today, records, rawRecords, documents, pen
   }, [records, documents, pending, conflicts])
   function show(kind, day = today) {
     if (!rawRecords) { setNotice('Conecta tu cuenta para cargar los registros.'); return }
+    if (queued.has(documentIds[kind])) { setNotice('Este registro espera confirmación. Puedes consultar la cola en Configuración.'); return }
     setNotice('')
     setDialog({ kind, day, documents: visible.documents })
   }
@@ -31,10 +32,11 @@ export function PersonalSpace({ page, today, records, rawRecords, documents, pen
     if (!rawRecords) throw new Error('Conecta tu cuenta antes de guardar.')
     if (entries.some(e => queued.has(e.existing?.id))) throw new Error('Hay un cambio pendiente para este registro. Consulta Configuración.')
     await saveBatch(entries)
-    setNotice('Guardado en este dispositivo.')
+    setNotice('')
   }
   function documentWrite(key, data) {
     const previous = dialog.documents[key]
+    if (previous && previous.revision === 0) throw new Error('Espera la confirmación de la plantilla y vuelve a abrirla.')
     return { kind: 'journal', payload: { personalDocument: key, data, day: previous?.payload.day ?? today,
       note: key === 'profile' ? 'Ficha de perfil privado' : key === 'layout' ? 'Preferencias de Hoy' : 'Plantilla de rutina' },
       existing: previous ?? { id: documentIds[key], revision: 0 } }

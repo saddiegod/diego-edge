@@ -12,7 +12,7 @@ export function DayList({ entries, detail, update, pending }) {
       disabled={pending.has(e.record.id)} onClick={() => update(e, { state: e.state === 'done' ? 'pending' : 'done' })}>
       <span aria-hidden="true">{e.state === 'done' ? '✓' : e.state === 'skipped' ? '−' : ''}</span>
     </button>
-    <button className="day-item" onClick={() => detail(e)}><strong>{e.title}</strong>
+    <button className="day-item" disabled={pending.has(e.record.id)} onClick={() => detail(e)}><strong>{e.title}</strong>
       <small>{[e.allDay ? 'Todo el día' : e.time || 'Sin horario', categoryLabel(categoryKey(e.record.payload)), minutesLabel(e.planned), e.state !== 'pending' && states[e.state]].filter(Boolean).join(' · ')}</small>
     </button>{e.priority && <span className="priority-mark" aria-label="Prioridad">◆</span>}
   </li>)}</ul>
