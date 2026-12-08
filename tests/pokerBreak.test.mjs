@@ -15,6 +15,7 @@ test('Descanso por calendario, al reabrir y al cerrar sesión', () => {
 import { dayDraft } from '../src/domain/personal.js'
 test('Plantillas editables con traslado y escuela flexible', () => {
   const gym = dayDraft('Con gimnasio').steps
+  assert.deepEqual(gym, dayDraft('Con gimnasio').steps)
   assert.equal(gym.find(s => s.category === 'exercise').time, '07:00')
   assert.equal(gym.find(s => s.category === 'university').planned, 180)
   assert.equal(gym.find(s => s.category === 'university').time, '')
