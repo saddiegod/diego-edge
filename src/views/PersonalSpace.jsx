@@ -4,7 +4,7 @@ import { LayoutDialog, ProfileDialog, RoutineDialog } from './PersonalDialogs.js
 import { OccurrenceDialog, PersonalAgenda } from './PersonalAgenda.jsx'
 import { Today } from './Today.jsx'
 
-export function PersonalSpace({ page, today, records, rawRecords, documents, pending, saveBatch, model, open, navigate, initialView, initialDialog, settings, conflicts }) {
+export function PersonalSpace({ session, page, today, records, rawRecords, documents, pending, saveBatch, model, open, navigate, initialView, initialDialog, settings, conflicts }) {
   const [dialog, setDialog] = useState(() => initialDialog ? {kind: initialDialog, documents, day: today} : null)
   const [notice, setNotice] = useState('')
   const queued = new Set(pending.map(item => item.p_id))
@@ -64,7 +64,7 @@ export function PersonalSpace({ page, today, records, rawRecords, documents, pen
   const props = { today, records: visible.records, open, detail, update, pending: queued }
   return <>
     {notice && <p role="status" className="notice">{notice}</p>}
-    {page === 'home' ? <Today {...props} {...{ documents: visible.documents, model, navigate, show }} /> :
+    {page === 'home' ? <Today session={session} {...props} {...{ documents: visible.documents, model, navigate, show }} /> :
       <PersonalAgenda {...props} initialView={initialView} settings={settings} routine={day => show('routine', day)} />}
     {dialog?.kind === 'routine' && <RoutineDialog {...{ documents: dialog.documents, day: dialog.day, commit, apply, close }} />}
     {dialog?.kind === 'profile' && <ProfileDialog data={dialog.documents.profile?.payload.data} {...{ commit, close }} />}

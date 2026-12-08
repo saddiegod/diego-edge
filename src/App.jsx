@@ -328,7 +328,7 @@ function Workspace({ user, onError }) {
           {Object.keys(snapshot.errors).map((key) => <p key={key}>{({ sessions: 'Sesiones históricas', habits: 'Diario y hábitos anteriores', records: 'Registros de Diego', origins: 'Fechas de registro financiero' })[key]}</p>)}
           <button onClick={() => void workspace.refresh()}>Reintentar</button>
         </details>}
-        {['home', 'agenda'].includes(page) && <PersonalSpace key={page} {...{ page, today, records, rawRecords, documents, pending, model, open, navigate }}
+        {['home', 'agenda'].includes(page) && <PersonalSpace session={timer.state} key={page} {...{ page, today, records, rawRecords, documents, pending, model, open, navigate }}
           conflicts={workspace.conflicts} settings={settings} saveBatch={workspace.saveBatch} initialDialog={subview === 'profile' ? 'profile' : null} initialView={settings.calendarView} />}
         {selected === 'poker' && <nav className="section-nav poker-navigation" aria-label="Área de póker">{pokerPages.map(([key, label]) =>
           <button key={key} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)}>{label}</button>)}</nav>}
