@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CATEGORIES } from '../domain/planning.js'
-import { cardNames, defaultRoutine, layoutOf, routineNames } from '../domain/personal.js'
+import { cardNames, dayDraft, dayStyles, defaultRoutine, layoutOf, routineNames } from '../domain/personal.js'
 import { Dialog, Field, Options, TextField } from './ui.jsx'
 
 function useSubmit(action) {
@@ -72,6 +72,11 @@ function RoutineForm({ id, stored, day, commit, apply, close }) {
     setRoutine({ ...routine, steps: routine.steps.map(step => step.slot === slot ? { ...step, ...change } : step) })
   }
   return <form className="editor" onSubmit={submit}>
+    <Field label="Preparar un borrador"><select value="" onChange={event => setRoutine(dayDraft(event.target.value))}>
+      <option value="" disabled>Elegir una base editable</option>
+      {dayStyles.map(style => <option key={style}>{style}</option>)}
+    </select></Field>
+    <p className="muted">Elige una base para reemplazar los pasos del borrador. Revisa antes de guardar. Para gimnasio a las 7:00, considera acostarte la víspera a las 22:15.</p>
     <TextField label="Nombre de la rutina" maxLength="60" required value={routine.name} onChange={e => setRoutine({ ...routine, name: e.target.value })} />
     {routine.steps.map((s, index) => <fieldset className="routine-step" key={s.slot}><legend>Actividad {index + 1}</legend>
       <TextField label="Actividad" maxLength="120" required value={s.title} onChange={e => edit(s.slot, { title: e.target.value })} />

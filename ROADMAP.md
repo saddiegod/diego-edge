@@ -97,3 +97,6 @@ Estas fases sustituyen las prioridades del primer roadmap. El importador sigue e
 ## Estado tras el bloque B
 
 0.9 incorpora Coach, seguimiento físico, alimentación y selección de actividad vinculada en Agenda. Focus y Recovery tienen una primera sesión temporizada, pausa, reanudación y guardado del tiempo confirmado. Web Push cuenta con receptor, suscripción, cola y remitente preparados para staging. El siguiente hito del bloque C es aceptar la entrega en dispositivos reales, añadir reglas recurrentes, horarios silenciosos, zona de viaje y revisión de entregas antes de habilitar notificaciones habituales.
+
+## Avance 1.0
+Hoy muestra la hora de CDMX y el descanso horario de la sesión iniciada con el cronómetro. La ventana se recalcula desde el reloj al volver a la pantalla. Mis rutinas permite preparar siete bases editables y revisar antes de aplicar. Sigue pendiente el planificador por dependencias, el selector global de zona y los avisos automáticos en segundo plano. El tiempo programado no demuestra que se haya realizado la actividad.

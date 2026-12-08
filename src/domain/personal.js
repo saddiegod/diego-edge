@@ -83,3 +83,20 @@ export async function routineId(key, day, slot) {
   const hex = [...bytes.slice(0, 16)].map(n => n.toString(16).padStart(2, '0')).join('')
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
 }
+
+export const dayStyles = ['Normal', 'Con gimnasio', 'Sin gimnasio', 'Descanso', 'Sábado', 'Domingo', 'Personalizado']
+export function dayDraft(style) {
+  const gym = style === 'Con gimnasio'
+  const flexible = ['Sábado', 'Domingo', 'Descanso'].includes(style)
+  const steps = style === 'Personalizado' ? [] : [
+    ['Despertar', 'personal', 10, gym ? '06:15' : '08:30'],
+    ...(gym ? [['Gimnasio', 'exercise', 50, '07:00'], ['Aseo, traslado y preparar desayuno', 'personal', 60, '07:50']] : []),
+    ...(!flexible ? [['Sesión matutina (fin estimado)', 'poker', 360, '09:00']] : []),
+    ['Desayuno preparado', 'personal', 25, '10:00'], ['Comida', 'personal', 40, '16:00'],
+    ...(!flexible ? [['Escuela en línea', 'university', 180, '']] : []),
+    ['Cena', 'personal', 30, '20:00'], ['Leer o escribir', 'personal', 30, flexible ? '' : '22:00'],
+  ]
+  return { name: style, steps: steps.map(([title, category, planned, time]) => ({
+    title, category, planned, time, priority: false, slot: crypto.randomUUID(),
+  })) }
+}

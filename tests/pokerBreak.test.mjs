@@ -11,3 +11,12 @@ test('Descanso por calendario, al reabrir y al cerrar sesión', () => {
   assert.equal(pokerBreak(at('11:00'), session).active, false)
   assert.equal(pokerBreak(at('11:01'), {...session, endedAt: at('11:00')}), null)
 })
+
+import { dayDraft } from '../src/domain/personal.js'
+test('Plantillas editables con traslado y escuela flexible', () => {
+  const gym = dayDraft('Con gimnasio').steps
+  assert.equal(gym.find(s => s.category === 'exercise').time, '07:00')
+  assert.equal(gym.find(s => s.category === 'university').planned, 180)
+  assert.equal(gym.find(s => s.category === 'university').time, '')
+  assert.ok(!dayDraft('Domingo').steps.some(s => s.category === 'poker'))
+})
