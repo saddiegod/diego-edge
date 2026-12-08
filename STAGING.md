@@ -53,3 +53,7 @@ where conrelid = 'public.diego_records'::regclass
 ```
 
 4. Abre el Preview con la cuenta de pruebas. Guarda una rutina desde Hoy y comprueba que aparece en Agenda al abrir la misma cuenta en otro dispositivo. Para probar la cola, cambia una actividad sin conexión y vuelve a conectar. El estado de la barra superior y **Configuración → Sincronización** indican la confirmación.
+
+## Preview 0.9
+
+El esquema de 0.8 es compatible con el perfil y los documentos de Coach. Entrenar, registrar peso, planificar comidas y cerrar una sesión no requieren SQL nuevo. Para probar Push remoto exclusivamente en staging sigue la sección de [activación de avisos](NOTIFICATIONS.md#activar-exclusivamente-en-el-proyecto-supabase-de-preview). No se programa Cron por aplicar la migración.

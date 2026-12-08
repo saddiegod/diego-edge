@@ -93,3 +93,7 @@ Academia, bienestar y agenda conservan sus funciones. Se pospone el póker virtu
 | G | 1.0 | Restauración ensayada, seguridad, rendimiento, accesibilidad y pruebas en dispositivos reales antes de un corte autorizado. |
 
 Estas fases sustituyen las prioridades del primer roadmap. El importador sigue en su entorno sintético y la academia conserva su alcance.
+
+## Estado tras el bloque B
+
+0.9 incorpora Coach, seguimiento físico, alimentación y selección de actividad vinculada en Agenda. Focus y Recovery tienen una primera sesión temporizada, pausa, reanudación y guardado del tiempo confirmado. Web Push cuenta con receptor, suscripción, cola y remitente preparados para staging. El siguiente hito del bloque C es aceptar la entrega en dispositivos reales, añadir reglas recurrentes, horarios silenciosos, zona de viaje y revisión de entregas antes de habilitar notificaciones habituales.

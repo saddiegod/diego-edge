@@ -8,7 +8,7 @@ export const sqlFile = (path) => readFile(new URL('../../supabase/' + path, impo
 export async function createTestDatabase({ seedLegacy = true } = {}) {
   const db = new PGlite()
   await db.exec(`
-    create role anon; create role authenticated;
+    create role anon; create role authenticated; create role service_role bypassrls;
     create schema auth;
     create table auth.users (id uuid primary key, raw_user_meta_data jsonb);
     create function auth.uid() returns uuid language sql stable as
@@ -20,7 +20,7 @@ export async function createTestDatabase({ seedLegacy = true } = {}) {
       ('${owner}', '{"base_capital": {"poker": 50}}'),
       ('${other}', '{}');
   `)
-  for (const file of ['staging_legacy.sql', 'migrations/202612020001_diego_records.sql', 'migrations/202612020002_diego_write_guards.sql', 'migrations/202612070001_personal_documents.sql']) {
+  for (const file of ['staging_legacy.sql', 'migrations/202612020001_diego_records.sql', 'migrations/202612020002_diego_write_guards.sql', 'migrations/202612070001_personal_documents.sql', 'migrations/202612080001_coach_push.sql']) {
     await db.exec(await sqlFile(file))
   }
   if (seedLegacy) await db.exec(`

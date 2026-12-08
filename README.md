@@ -84,3 +84,9 @@ Al registrar un torneo selecciona primero la modalidad y después el buy-in. Con
 **Inicio → Importar torneos** o **Sesiones → Importar torneos** abre una prueba aislada. Usa **Cargar ejemplos** o descarga el ZIP sintético y selecciónalo. Selecciona los registros, edita los campos que lo necesiten y confirma el lote. La pantalla muestra el bankroll y el rendimiento correspondientes a la prueba.
 
 La importación admite TXT UTF-8 y ZIP con resúmenes sintéticos identificados por la cabecera `DIEGO-SYNTHETIC v1`. El historial se guarda en el navegador y cada lote puede revertirse si sus registros no han cambiado después. Los archivos oficiales de PokerCraft y la escritura en el historial personal permanecen deshabilitados.
+
+## Diego 0.9
+
+En **Hoy → Entrenar**, confirma la evaluación privada, el equipo disponible y cómo te sientes. Elige fuerza, caminata o movilidad y la duración. Puedes pausar, cambiar un ejercicio o terminar antes. Si ya hay una única actividad de ejercicio pendiente hoy, Coach la propone como destino. Al cerrar la sesión confirma los minutos que realizaste.
+
+**Bienestar → Evolución física** reúne peso, promedios y sesiones. **Comidas y bebidas** permite registrar texto, elegir recetas para una fecha y consultar ingredientes de los próximos siete días. **Focus y Recovery** comparte el temporizador persistente. El remitente Web Push es optativo y requiere configuración propia de staging. [Activación y comprobación en el dispositivo](NOTIFICATIONS.md#activar-exclusivamente-en-el-proyecto-supabase-de-preview).

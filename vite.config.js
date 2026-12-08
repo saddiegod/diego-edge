@@ -33,6 +33,7 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           navigateFallback: '/index.html',
+          importScripts: ['/coach-push.js'],
           cleanupOutdatedCaches: true,
         },
       }),

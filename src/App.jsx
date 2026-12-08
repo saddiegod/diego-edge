@@ -2,7 +2,7 @@ import { tournamentState } from './domain/tournaments.js'
 import { LESSON_TITLES } from './domain/lessonTitles.js'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { setupProblem, supabase } from './supabase.js'
-import { deleteSnapshot } from './data/cache.js'
+import { deleteSnapshot, readTimer } from './data/cache.js'
 import { exportJson, exportLegacyCsv } from './data/export.js'
 import { fetchHistory } from './data/repository.js'
 import { useExchangeRate } from './data/useExchangeRate.js'
@@ -18,6 +18,7 @@ import { Mental } from './views/Mental.jsx'
 import { useTimer } from './data/useTimer.js'
 import { Brand, Card, Dialog, Empty, Icon, PageHeading, TextField } from './views/ui.jsx'
 
+const Coach = lazy(() => import('./coach/Coach.jsx'))
 const ImportTournaments = lazy(() => import('./views/ImportTournaments.jsx').then(({ ImportTournaments }) => ({ default: ImportTournaments })))
 const Sessions = lazy(() => import('./views/Sessions.jsx').then(({ Sessions }) => ({ default: Sessions })))
 const Lab = lazy(() => import('./views/Lab.jsx').then(({ Lab }) => ({ default: Lab })))
@@ -169,6 +170,13 @@ function Workspace({ user, onError }) {
   const [minimized, setMinimized] = useState(false)
   const [notice, setNotice] = useState('')
   const [today, setToday] = useState(dayAt)
+  useEffect(() => {
+    let active = true
+    readTimer('coach:' + user.id).then(draft => {
+      if (active && draft) setPage(current => current === 'home' ? 'coach' : current)
+    }).catch(() => {})
+    return () => { active = false }
+  }, [user.id])
   const workspace = useWorkspace(user.id)
   const timer = useTimer(user.id)
   const rate = useExchangeRate(page === 'bankroll' || page === 'poker')
@@ -184,7 +192,7 @@ function Workspace({ user, onError }) {
   const rawRecords = snapshot?.records
   const privateRows = (rawRecords ?? []).filter(isPersonalDocument)
   const documents = Object.fromEntries(privateRows.map(row => [row.payload.personalDocument, row]))
-  const records = activeRecords(rawRecords ?? []).filter(row => !isPersonalDocument(row)).sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+  const records = activeRecords(rawRecords ?? []).filter(row => !isPersonalDocument(row) && !(row.kind === 'journal' && row.payload.healthType)).sort((a, b) => b.updated_at.localeCompare(a.updated_at))
   const model = ledger(settings, records, snapshot?.sessions ?? [], snapshot?.origins ?? [])
   model.available = Boolean(snapshot?.records && snapshot?.sessions)
   if (!model.available) model.balance = null
@@ -286,7 +294,7 @@ function Workspace({ user, onError }) {
   }
 
   const pokerPages = [['poker', 'Resumen'], ['sessions', 'Sesiones'], ['bankroll', 'Bankroll'], ['lab', 'Laboratorio']]
-  const selected = [...pokerPages.map(([key]) => key), 'import'].includes(page) ? 'poker' : page
+  const selected = [...pokerPages.map(([key]) => key), 'import'].includes(page) ? 'poker' : page === 'coach' ? 'mental' : page
   return <div className="app-shell" data-text={settings.textSize} style={{ '--accent': settings.accent }}>
     <aside className="rail">
       <Brand />
@@ -321,7 +329,7 @@ function Workspace({ user, onError }) {
           <button onClick={() => void workspace.refresh()}>Reintentar</button>
         </details>}
         {['home', 'agenda'].includes(page) && <PersonalSpace key={page} {...{ page, today, records, rawRecords, documents, pending, model, open, navigate }}
-          conflicts={workspace.conflicts} settings={settings} saveBatch={workspace.saveBatch} initialView={settings.calendarView} />}
+          conflicts={workspace.conflicts} settings={settings} saveBatch={workspace.saveBatch} initialDialog={subview === 'profile' ? 'profile' : null} initialView={settings.calendarView} />}
         {selected === 'poker' && <nav className="section-nav poker-navigation" aria-label="Área de póker">{pokerPages.map(([key, label]) =>
           <button key={key} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)}>{label}</button>)}</nav>}
         {page === 'poker' && <Dashboard origins={snapshot?.origins} {...{ today, model, settings, rate, records, totals, navigate, open, startNow }} />}
@@ -331,6 +339,8 @@ function Workspace({ user, onError }) {
         {page === 'bankroll' && <Bankroll {...{ model, settings, open, rate, today }} />}
         {page === 'sessions' && <Suspense fallback={<p className="notice" role="status">Abriendo Sesiones…</p>}><Sessions key={subview ?? 'summary'} initialView={subview} records={records} origins={snapshot?.origins} onImport={() => navigate('import', 'sessions')} legacy={snapshot?.sessions} timer={timer} today={today} open={open} settings={settings} /></Suspense>}
         {page === 'lab' && <Suspense fallback={<p className="notice" role="status">Abriendo Laboratorio…</p>}><Lab key={subview ?? 'replay'} initialView={subview} saveSettings={(changes) => save('settings', { ...settings, ...changes }, currentSettings ?? { id: settingsId, revision: 0 })} settingsPending={pending.some((item) => item.p_id === settingsId)} {...{ settings }} scope={user.id} records={records} legacy={snapshot?.sessions} open={open} /></Suspense>}
+        {page === 'coach' && <Suspense fallback={<p>Abriendo Coach…</p>}><Coach owner={user.id} {...{ today, rawRecords, pending, save }} conflicts={workspace.conflicts} refresh={workspace.refresh} initial={subview} profile={documents.profile} editProfile={() => navigate('home','profile')} /></Suspense>}
+        {page === 'mental' && <div className="choices"><button className="primary" onClick={() => navigate('coach')}>Diego Coach</button><button onClick={() => navigate('coach','body')}>Evolución física</button><button onClick={() => navigate('coach','food')}>Comidas y bebidas</button><button onClick={() => navigate('coach','timer')}>Focus y Recovery</button></div>}
         {page === 'mental' && <Mental records={records} habits={snapshot?.habits} {...{ today, settings, model, open }} />}
         {page === 'settings' && <Settings {...workspace} {...{ user, open, today, logout }} />}
       </main>

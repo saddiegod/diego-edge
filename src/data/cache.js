@@ -44,9 +44,10 @@ export const writeTimer = (owner, value) => transact('drafts', 'readwrite', (tab
 const importDemoKey = (owner) => 'synthetic-import:' + owner
 export const readImportDemo = (owner) => transact('drafts', 'readonly', (table) => table.get(importDemoKey(owner)))
 
-export async function changeImportDemo(owner, apply) {
+export const changeImportDemo = (owner, apply) => changeDraft(importDemoKey(owner), apply)
+
+export async function changeDraft(key, apply) {
   const database = await openCache()
-  const key = importDemoKey(owner)
   try {
     return await new Promise((resolve, reject) => {
       const tx = database.transaction('drafts', 'readwrite')
@@ -69,4 +70,25 @@ export async function changeImportDemo(owner, apply) {
   } finally {
     database.close()
   }
+}
+
+// Queue the agenda write and release the timer in one transaction, also across tabs.
+export async function finishCoach(owner, session, entry) {
+  const db = await openCache()
+  const key = 'coach:' + owner
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(['drafts','writes'], 'readwrite')
+      const drafts = tx.objectStore('drafts')
+      const request = drafts.get(key)
+      request.onsuccess = () => {
+        if (request.result?.id !== session.id || request.result?.version !== session.version) { tx.abort(); return }
+        if (entry) tx.objectStore('writes').add({ owner, p_kind: entry.kind, p_payload: entry.payload,
+          p_id: entry.id, p_revision: entry.revision, p_mutation: session.id, queuedAt: Date.now() })
+        drafts.delete(key)
+      }
+      tx.oncomplete = resolve
+      tx.onabort = () => reject(tx.error ?? new Error('El entrenamiento cambió en otra pestaña. Vuelve a abrir Coach.'))
+    })
+  } finally { db.close() }
 }

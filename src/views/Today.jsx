@@ -35,9 +35,9 @@ export function Today({ today, records, documents, model, open, navigate, show, 
       <h2>{next?.title ?? '¿Cómo quieres organizar tu día?'}</h2>
       {next && <p>{next.time || 'Sin horario'} · {next.planned} min previstos</p>}</div>
       <button className="primary" disabled={next && pending.has(next.record.id)} onClick={() => !next ? show('routine') :
-        next.state === 'started' ? detail(next) : update(next, { state: 'started' })}>{!next ? 'Elegir rutina' : next.state === 'started' ? 'Ver actividad' : 'Comenzar actividad'} <Icon name="arrow" size={16} /></button>
+        next.record.payload.category === 'exercise' ? navigate('coach','activity:'+next.record.id+'/'+next.source) : next.state === 'started' ? detail(next) : update(next, { state: 'started' })}>{!next ? 'Elegir rutina' : next.record.payload.category === 'exercise' ? 'Abrir entrenamiento' : next.state === 'started' ? 'Ver actividad' : 'Comenzar actividad'} <Icon name="arrow" size={16} /></button>
     </section>
-    <div className="today-actions"><button onClick={() => open('activity')}><Icon name="plus" />Actividad</button><button onClick={() => show('routine')}><Icon name="sessions" />Mis rutinas</button>
+    <div className="today-actions"><button onClick={() => navigate('coach')}><Icon name="time" />Entrenar</button><button onClick={() => open('activity')}><Icon name="plus" />Actividad</button><button onClick={() => show('routine')}><Icon name="sessions" />Mis rutinas</button>
       <button onClick={() => open('journal')}><Icon name="note" />Diario</button><button onClick={() => show('profile')}><Icon name="lock" />{profile ? 'Mi perfil' : 'Configurar mi perfil'}</button></div>
     <div className="today-cards">{layout.order.filter(key => !layout.hidden.includes(key)).map(key =>
       <Card key={key} title={cardNames[key]} className={key === 'schedule' ? 'wide' : ''} action={key === 'schedule' ?

@@ -67,3 +67,10 @@
 - Tres rutinas editables aplicables a una fecha, hábitos de un toque, prioridades y excepciones por ocurrencia.
 - Agenda diaria, semanal y mensual con comparación de minutos, aviso de solapamiento, reprogramación y sustitución.
 - Conservación de las herramientas de póker, la exportación y la cola offline. Validación adicional de los documentos privados preparada para staging.
+
+## Diego 0.9
+
+- Coach doméstico con evaluación opcional, equipo, instrucciones españolas, secuencias ilustradas, pausas, sustituciones, esfuerzo y cierre anticipado.
+- Historial ligado a Agenda, confirmación de minutos, peso independiente, evolución y recetas con plan de compras.
+- Temporizadores persistentes para entrenamiento, concentración y descanso.
+- Recepción Web Push en la PWA, cola privada en Supabase y Edge Function para procesamiento programado. Activación remota independiente del entrenador.

@@ -56,6 +56,20 @@ assert.equal((await db.query('select * from public.diego_ledger_history where re
 for (const invalid of [{ ...profile.p_payload, data: { weight: 'abc' } }, { day: '2025-02-03', note: 'Old client' }]) {
   await assert.rejects(asUser(db, owner, tx => saveRecord(tx, { ...profile, p_revision: 1, p_mutation: crypto.randomUUID(), p_payload: invalid })), /constraint/)
 }
+const endpoint='https://fcm.googleapis.com/fcm/send/synthetic'
+const subscription={auth:'a'.repeat(22),p256dh:'b'.repeat(87)}
+const insertDevice=(tx,url)=>tx.query('insert into public.diego_push_devices(owner,endpoint,keys) values ($1,$2,$3)',[owner,url,subscription])
+await asUser(db,owner,tx=>insertDevice(tx,endpoint))
+await assert.rejects(asUser(db,owner,tx=>insertDevice(tx,'https://example.com/synthetic')),/constraint/)
+await assert.rejects(asUser(db,other,tx=>insertDevice(tx,endpoint+'a')),/security/)
+const job=crypto.randomUUID()
+await asUser(db,owner,tx=>tx.query("insert into public.diego_push_jobs(owner,id,endpoint,due_at,category) values ($1,$2,$3,now(),'Prueba')",[owner,job,endpoint]))
+assert.equal((await asUser(db,other,tx=>tx.query('select * from public.diego_push_jobs'))).rows.length,0)
+await assert.rejects(asUser(db,owner,tx=>tx.query('select * from public.diego_claim_push()')),/permission/)
+assert.equal((await db.query('select * from public.diego_claim_push()')).rows.length,1)
+assert.equal((await db.query('select * from public.diego_claim_push()')).rows.length,0)
+await asUser(db,owner,tx=>tx.query('delete from public.diego_push_devices where endpoint=$1',[endpoint]))
+assert.equal((await db.query('select * from public.diego_push_jobs')).rows.length,0)
 const before = (await db.query(await sqlFile('verify_legacy_copy.sql'))).rows
 const backup = await db.dumpDataDir()
 const restored = new PGlite({ loadDataDir: backup })

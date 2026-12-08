@@ -4,8 +4,8 @@ import { LayoutDialog, ProfileDialog, RoutineDialog } from './PersonalDialogs.js
 import { OccurrenceDialog, PersonalAgenda } from './PersonalAgenda.jsx'
 import { Today } from './Today.jsx'
 
-export function PersonalSpace({ page, today, records, rawRecords, documents, pending, saveBatch, model, open, navigate, initialView, settings, conflicts }) {
-  const [dialog, setDialog] = useState(null)
+export function PersonalSpace({ page, today, records, rawRecords, documents, pending, saveBatch, model, open, navigate, initialView, initialDialog, settings, conflicts }) {
+  const [dialog, setDialog] = useState(() => initialDialog ? {kind: initialDialog, documents, day: today} : null)
   const [notice, setNotice] = useState('')
   const queued = new Set(pending.map(item => item.p_id))
   // Personal views can show locally queued edits immediately. The financial model

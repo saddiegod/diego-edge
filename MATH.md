@@ -67,3 +67,9 @@ Referencias: Michael Acevedo, *Modern Poker Theory*, «Pot Odds and Outs», «St
 ## Organización personal en 0.8
 
 El tiempo planificado suma la duración de las ocurrencias del periodo. El tiempo realizado suma los minutos registrados explícitamente. Completar con un toque mantiene la duración real desconocida. Una ocurrencia trasladada se cuenta en su fecha de destino, incluso si otra repetición de la misma serie coincide allí. El cronómetro de póker conserva su método de unión de intervalos. El perfil y las plantillas no alimentan las series financieras.
+
+## Coach y evolución
+
+Cada fase almacena vencimiento absoluto y duración restante al pausar. La lectura resta el instante actual del vencimiento y acota el resultado entre cero y la duración restante. Una fase terminada nunca acumula minutos adicionales por una pestaña suspendida. Se separan fases activas y descansos. Agenda usa los minutos enteros confirmados y la fecha de origen de la ocurrencia vinculada. El esfuerzo y las repeticiones son autorregistros opcionales.
+
+La media de peso toma primero la media de cada fecha con datos y después la de las fechas en la ventana. La comparación resta la media de los siete días anteriores a la de los últimos siete. Los días sin medición quedan fuera. La frecuencia cuenta fechas distintas con actividad confirmada positiva. Las series de póker conservan sus definiciones previas.

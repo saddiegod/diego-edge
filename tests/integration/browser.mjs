@@ -1,3 +1,4 @@
+import { coachBrowser } from './coachBrowser.mjs'
 import { personalBrowser } from './personalBrowser.mjs'
 import { randomUUID } from 'node:crypto'
 import { syntheticFiles, syntheticZip } from '../../src/data/tournamentImportFiles.js'
@@ -657,6 +658,9 @@ try {
   await db.close()
   db = await createTestDatabase({ seedLegacy: false })
   await personalBrowser({ browser, mock, signIn, visit, count, screenshots })
+  await db.close()
+  db = await createTestDatabase({ seedLegacy: false })
+  await coachBrowser({browser,mock,signIn,count,screenshots})
   assert.deepEqual(errors, [])
   console.log('Chromium: pantallas móvil/escritorio, acceso, flujos, persistencia en PostgreSQL local, sincronización entre perfiles, offline, 503, exportaciones y PWA pasan.')
 } finally {

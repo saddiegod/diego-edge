@@ -37,3 +37,12 @@ Quedan pendientes la revisión de otras intervenciones, la bibliografía especí
 | Alcohol | [NIAAA, Rethinking Drinking](https://rethinkingdrinking.niaaa.nih.gov/thinking-about-change), recurso educativo para adultos | Registrar y planificar cambios son opciones personales. Este bloque no prescribe reducción ni implementa desintoxicación. |
 
 Las etiquetas de prioridad y los tipos de día representan preferencias de organización. Las referencias orientan la revisión de contenidos para bloques posteriores y no validan clínicamente la aplicación.
+
+## Bloque B · aplicación y límites
+
+| Decisión | Evidencia y alcance |
+| --- | --- |
+| Empezar con movimientos sencillos y aumentar poco a poco | La guía poblacional de la [OMS](https://www.who.int/publications/i/item/9789240015128) aconseja actividad aeróbica y fortalecimiento muscular. El objetivo semanal general es una referencia de largo plazo. Los cuatro tamaños del plan y los tiempos entre series son decisiones de producto. |
+| Comprobar técnica y recuperación | El [NHS](https://www.nhs.uk/live-well/exercise/strength-exercises/) describe levantarse de una silla estable, flexiones en pared y trabajo con pesos ligeros. Su [guía de calentamiento](https://www.nhs.uk/live-well/exercise/how-to-warm-up-before-exercising/) demuestra la marcha, las flexiones cortas de rodilla y los círculos de hombros. Se compusieron instrucciones y esquemas propios. La persona puede extender la recuperación, terminar antes o consultar si tiene síntomas. La regla de progresión de Diego no ha sido validada como prescripción. |
+| Pérdida de peso sostenible | Los [CDC](https://www.cdc.gov/healthy-weight-growth/losing-weight/index.html) recomiendan cambios graduales que abarquen alimentación, actividad, sueño y manejo del estrés. Las medias de peso son descriptivas. No estiman grasa ni predicen un plazo individual. |
+| Comidas accesibles en México | Las [Guías Alimentarias Saludables y Sostenibles para la Población Mexicana](https://www.gob.mx/salud/sinsamac/documentos/guias-alimentarias-saludables-y-sostenibles-para-la-poblacion-mexicana-2025) orientan la selección de leguminosas, verduras y cereales. Las recetas son ejemplos domésticos propios. No se calculan macros a partir de texto libre. |
