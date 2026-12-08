@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core'
+import { LocalAlerts } from './LocalAlerts.jsx'
 import { useState } from 'react'
 import { instantAt } from '../domain/dates.js'
 import { publicKey, pushAvailable, subscribe, schedule, cancel, listJobs, revoke } from './push.js'
@@ -17,6 +19,7 @@ export function PushPanel({ owner }) {
       setBusy(false)
     }
   }
+  if (Capacitor.getPlatform() === "ios") return <LocalAlerts />
   return (
     <section className="coach-section">
       <h2>Avisos del dispositivo</h2>
