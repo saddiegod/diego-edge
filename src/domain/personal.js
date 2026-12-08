@@ -97,6 +97,6 @@ export function dayDraft(style) {
     ['Cena', 'personal', 30, '20:00'], ['Leer o escribir', 'personal', 30, flexible ? '' : '22:00'],
   ]
   return { name: style, steps: steps.map(([title, category, planned, time]) => ({
-    title, category, planned, time, priority: false, slot: 'base-' + title,
+    title, category, planned, time, priority: false, slot: 'base-' + title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 35),
   })) }
 }

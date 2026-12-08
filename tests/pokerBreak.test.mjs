@@ -16,6 +16,7 @@ import { dayDraft } from '../src/domain/personal.js'
 test('Plantillas editables con traslado y escuela flexible', () => {
   const gym = dayDraft('Con gimnasio').steps
   assert.deepEqual(gym, dayDraft('Con gimnasio').steps)
+  assert.ok(gym.every(step => /^[a-zA-Z0-9-]{1,40}$/.test(step.slot)))
   assert.equal(gym.find(s => s.category === 'exercise').time, '07:00')
   assert.equal(gym.find(s => s.category === 'university').planned, 180)
   assert.equal(gym.find(s => s.category === 'university').time, '')
