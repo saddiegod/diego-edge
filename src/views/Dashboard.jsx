@@ -1,0 +1,201 @@
+import { quickPrices, tournamentState } from '../domain/tournaments.js'
+import { useState } from 'react'
+import { FinanceChart, FinanceHistory } from './FinanceChart.jsx'
+import { TournamentPerformance } from './TournamentPerformance.jsx'
+import { addDays, dayLabel, minutesLabel } from '../domain/dates.js'
+import { exposure, financialHistory, financeWindow, financialClass, usd, wholeNumber, centsFrom } from '../domain/finance.js'
+import { dayEntries } from '../domain/personal.js'
+import { categoryKey, categoryLabel } from '../domain/planning.js'
+import { Card, Empty, Field, Icon, MoneyField, PageHeading, TextField } from './ui.jsx'
+
+const PERIODS = [['today', 'Hoy'], ['7', '7 días'], ['30', '30 días'], ['90', '90 días'], ['year', 'Año'], ['all', 'Todo']]
+const resolutions = { movements: 'Por movimiento', tournaments: 'Por torneo cerrado', daily: 'Por día' }
+
+export function Dashboard({ today, model, settings, rate, records, origins, totals, navigate, open, startNow }) {
+  const activities = records.filter(({ kind }) => kind === 'activity')
+  const todayItems = dayEntries(activities, today)
+  const latestCheckin = records.find(({ kind, payload }) => kind === 'checkin' && payload.day === today)
+  const activityNext = Array.from({ length: 7 }, (_, i) => addDays(today, i + 1))
+    .map((day) => ({ day, record: dayEntries(activities, day).find(e => e.state === 'pending') }))
+    .find(({ record }) => record)
+  const rateLabel = model.balance != null && rate
+    ? new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(model.balance * rate.mxn / 100)
+    : null
+  const preferred = settings.widgets ?? ['bankroll', 'performance', 'time', 'today', 'readiness']
+  const widgets = preferred.includes('performance') ? preferred : ['performance', ...preferred]
+  const pendingTournaments = records.filter(({ kind, payload }) => kind === 'tournament' && tournamentState(payload) === 'pending').length
+  const pendingHands = records.filter(({ kind, payload }) => kind === 'hand' && !payload.reviewed).length
+  const cards = {
+    bankroll: <Card className="balance-card home-bankroll" title="Bankroll disponible" icon="wallet"
+      action={<button className="text-button" onClick={() => navigate('bankroll')}>Ver detalle <Icon name="arrow" size={15} /></button>}>
+      <div className="balance">{model.balance == null ? '—' : usd(model.balance)} <small>USD</small></div>
+      <p className="muted">{rateLabel ? '≈ ' + rateLabel + ' MXN · ' + rate.date :
+        model.balance == null ? 'Saldo parcial o capital inicial por configurar' : 'Tipo de cambio pendiente'}</p>
+      {settings.opening == null && <div className="button-row"><button className="primary" onClick={() => open('settings', { capitalOnly: true })}>Establecer capital inicial</button></div>}
+      <button className="metric-link" onClick={() => navigate('sessions', 'pending')}><span>Torneos pendientes</span><strong>{pendingTournaments}</strong></button>
+    </Card>,
+    performance: <TournamentPerformance compact {...{ records, origins, today, open }}
+      action={<button className="text-button" onClick={() => navigate('sessions', 'stats')}>Ver estadísticas</button>} />,
+    time: <Card title="Tiempo esta semana" icon="time" action={<button className="text-button" onClick={() => navigate('agenda')}>Ver semana <Icon name="arrow" size={15} /></button>}>
+      <TimeRow label="Póker" actual={totals.poker.actual} reference={settings.limit} limit />
+      <TimeRow label="Estudio" actual={totals.study.actual + totals.review.actual}
+        reference={totals.study.planned + totals.review.planned} />
+    </Card>,
+    today: <Card title="Hoy" icon="sessions" action={<button className="text-button" onClick={() => open('activity')}>Añadir actividad</button>}>
+      {todayItems.length ? <ul className="plain-list">{todayItems.map((entry) =>
+        <li key={entry.record.id + entry.source}><button className="record-button" onClick={() => open('activity', { existing: entry.record })}><span><strong>{entry.title}</strong><span>{categoryLabel(categoryKey(entry.record.payload))} · {minutesLabel(entry.planned)}</span></span></button></li>)}</ul>
+        : <Empty>Sin actividades para hoy.</Empty>}
+      {activityNext && <p className="subtle-line">Próxima · {dayLabel(activityNext.day)} · {activityNext.record.title}</p>}
+    </Card>,
+    readiness: <Card title="Antes de jugar" icon="mental" action={<button className="text-button" onClick={() => open('checkin')}>Registrar estado</button>}>
+      {latestCheckin ? <p className="muted">Registraste tu estado de hoy. Puedes revisarlo en Bienestar.</p> : <Empty>Tu estado de hoy está por registrar.</Empty>}
+      <button className="text-button" onClick={() => navigate('lab', 'pending')}>{pendingHands} {pendingHands === 1 ? 'mano por revisar' : 'manos por revisar'}</button>
+    </Card>,
+  }
+  return <>
+    <PageHeading title="Póker" subtitle={dayLabel(today)} />
+    <div className="home-actions" aria-label="Accesos de Inicio">
+      <button className="primary" onClick={() => open('tournament')}><Icon name="plus" size={18} />Nuevo torneo</button>
+      <button onClick={() => navigate('import')}><Icon name="sessions" size={18} />Importar torneos</button>
+      <button onClick={startNow}><Icon name="time" size={18} />Iniciar sesión de juego</button>
+      <button onClick={() => open('transaction', { type: 'deposit' })}><Icon name="wallet" size={18} />Depósito</button>
+      <button onClick={() => open('hand')}><Icon name="lab" size={18} />Mano rápida</button>
+    </div>
+    <div className="dashboard-grid">{widgets.map((key) => cards[key] && <div className={key === 'bankroll' || key === 'performance' ? 'full-width' : ''} key={key}>{cards[key]}</div>)}</div>
+  </>
+}
+
+export function TimeRow({ label, actual, reference, limit }) {
+  const above = limit && reference != null && actual > reference
+  return <div className="time-row">
+    <div><span>{label}</span><strong>{minutesLabel(actual)}</strong></div>
+    {reference > 0 && <progress aria-label={label} max={reference} value={Math.min(actual, reference)} />}
+    <p className={above ? 'attention' : 'muted'}>
+      {reference > 0 ? (limit ? 'Límite ' : 'Plan ') + minutesLabel(reference) +
+        (above ? ' · superado por ' + minutesLabel(actual - reference) : '') : limit ? 'Límite por configurar' : 'Sin plan semanal'}
+    </p>
+  </div>
+}
+
+export function Bankroll({ model, settings, open, rate, today }) {
+  const [capital, setCapital] = useState('')
+  const [actual, setActual] = useState('')
+  const [mode, setMode] = useState('balance')
+  const [resolution, setResolution] = useState('movements')
+  const [reserve, setReserve] = useState('')
+  const [reference, setReference] = useState('100')
+  const [prices, setPrices] = useState({})
+  const [customPrice, setCustomPrice] = useState('')
+  const [customCount, setCustomCount] = useState('')
+  const [period, setPeriod] = useState('30')
+  const options = quickPrices(settings)
+  const range = financeWindow(today, period, model.events)
+  const { totals } = model
+  const series = financialHistory(model.events, settings.opening, range, mode, resolution)
+  const history = mode === 'balance' && resolution === 'movements' && series
+    ? series : financialHistory(model.events, settings.opening ?? 0, range, 'balance', 'movements')
+  const historyWithBalance = settings.opening == null && history
+    ? { ...history, history: history.history.map((point) => ({ ...point, amount: null })) } : history
+  let difference = null
+  let actualError = ''
+  if (actual && model.balance != null) {
+    try { difference = centsFrom(actual, { signed: true }) - model.balance }
+    catch (failure) { actualError = failure.message }
+  }
+  const formatMxn = (amount) => new Intl.NumberFormat('es-MX', { currency: 'MXN', style: 'currency' }).format(amount * rate.mxn / 100)
+  function changeCount(price, direction) {
+    setPrices((old) => ({ ...old, [price]: Math.min(10000, Math.max(0, (Number(old[price]) || 0) + direction)) }))
+  }
+  let scenario, amount, buyIns, error
+  try {
+    amount = capital ? centsFrom(capital) : model.balance
+    const minimum = reserve ? centsFrom(reserve) : settings.reserve ?? 0
+    buyIns = wholeNumber(reference, 1, 10000)
+    const combination = options.map((price) => ({ price, count: wholeNumber(prices[price] || '0', 0, 10000) }))
+    if (customCount) {
+      const count = wholeNumber(customCount, 0, 10000)
+      if (count) combination.push({ price: centsFrom(customPrice), count })
+    }
+    if (amount != null) scenario = exposure(amount, minimum, combination)
+  } catch (failure) { error = failure.message }
+  return <>
+    <PageHeading title="Bankroll" subtitle="Capital, movimientos y exposición." />
+    <div className="dashboard-grid">
+      <Card title="Bankroll disponible" className="capital-panel full-width" icon="wallet" action={<button className="text-button" onClick={() => open('settings')}>Configurar</button>}>
+        <div className="balance">{model.balance == null ? '—' : usd(model.balance)} <small>USD</small></div>
+        {model.balance != null && rate && <p className="muted">{formatMxn(model.balance)} MXN · {rate.date}</p>}
+        {settings.opening == null && <button className="primary" onClick={() => open('settings', { capitalOnly: true })}>Establecer capital inicial</button>}
+        <div className="period-switch" aria-label="Gráfica financiera">
+          <button aria-pressed={mode === 'balance'} onClick={() => setMode('balance')}>Evolución del bankroll</button>
+          <button aria-pressed={mode === 'play'} onClick={() => setMode('play')}>Beneficio acumulado</button>
+          <button aria-pressed={mode === 'profit'} onClick={() => setMode('profit')}>Resultado financiero</button>
+        </div>
+        {mode === 'play' && <p className="muted">Resultados de juego confirmados sin depósitos, retiros, bonificaciones ni rakeback.</p>}
+        {mode === 'profit' && <p className="muted">Beneficio de juego más bonificaciones y rakeback.</p>}
+        <div className="period-switch" aria-label="Detalle de la gráfica">
+          {Object.entries(resolutions).map(([key, label]) => <button key={key} aria-pressed={resolution === key} onClick={() => setResolution(key)}>{label}</button>)}
+        </div>
+        <div className="period-switch" aria-label="Periodo financiero">
+          {PERIODS.map(([key, label]) => <button key={key} aria-pressed={period === key} onClick={() => setPeriod(key)}>{label}</button>)}
+        </div>
+        {resolution === 'tournaments' && <p className="muted">Puntos de torneos cerrados. El saldo y los totales del periodo incluyen las demás operaciones pertinentes.</p>}
+        {model.available && <FinanceChart key={mode + period + resolution} {...{ series, mode, resolution, open }} />}
+        <div className="balance-breakdown money-ledger">
+          {[['Capital inicial', settings.opening], ['Depósitos', totals.deposit], ['Retiros', totals.withdrawal],
+            ['Exposición abierta', totals.exposure], ['Beneficio de juego', totals.play], ['Resultado financiero', model.profit],
+            ['Bonificaciones', totals.bonus], ['Rakeback', totals.rakeback], ['Premios', totals.prizes], ['Bounties', totals.bounties],
+            ['Costes totales de torneos', totals.cost], ['Reentradas incluidas en el coste', totals.reentries]].map(([label, amount]) =>
+            <div key={label}><span>{label}</span><strong>{amount == null || !model.available ? '—' : usd(amount)}</strong></div>)}
+        </div>
+        <p className="muted">{settings.reserve > 0 ? usd(settings.reserve) + ' de reserva personal' : 'Sin reserva personal configurada'}</p>
+        {model.balance != null && <p className="subtle-line">Disponible sobre la reserva · {usd(Math.max(0, model.balance - (settings.reserve ?? 0)))}</p>}
+        {settings.moneyLimit != null && <p className="subtle-line">Límite personal por combinación · {usd(settings.moneyLimit)}</p>}
+        <div className="button-row"><button onClick={() => open('transaction', { type: 'deposit' })}>Depósito</button>
+          <button onClick={() => open('transaction', { type: 'withdrawal' })}>Retiro</button>
+          <button onClick={() => open('transaction', { type: 'bonus' })}>Otros movimientos</button></div>
+      </Card>
+      <Card title="Conciliación de saldo" icon="wallet">
+        <MoneyField label="Saldo real (USD)" min={undefined} value={actual} onChange={(event) => setActual(event.target.value)} disabled={model.balance == null} />
+        {model.balance == null && <Empty>Establece el capital inicial para comparar saldos.</Empty>}
+        {actualError && <p className="error" role="alert">{actualError}</p>}
+        {difference != null && <p role="status"><strong className={financialClass(difference)}>{difference === 0 ? 'Los saldos coinciden' : 'Saldo real − saldo en Diego · ' + usd(difference, 'exceptZero')}</strong></p>}
+      </Card>
+      <Card title="Historial financiero" icon="chart">
+        <FinanceHistory series={historyWithBalance} events={model.events} open={open} />
+      </Card>
+      <Card className="full-width" title="Planificador de exposición">
+        <p className="muted">Elige una combinación para calcular cuánto capital quedaría si pierdes todas las entradas.</p>
+        <div className="form-grid">
+          <MoneyField label="Bankroll del escenario (USD)" placeholder={model.balance == null ? '' : (model.balance / 100).toFixed(2)} value={capital} onChange={(e) => setCapital(e.target.value)} />
+          <MoneyField label="Reserva del escenario (USD)" placeholder={String((settings.reserve ?? 0) / 100)} value={reserve} onChange={(e) => setReserve(e.target.value)} />
+          <Field label="Referencia de buy-ins"><input type="number" list="buy-in-reference" min="1" max="10000" value={reference} onChange={(e) => setReference(e.target.value)} /></Field>
+          <datalist id="buy-in-reference">{[50, 100, 150].map((value) => <option value={value} key={value} />)}</datalist>
+        </div>
+        <div className="exposure-rows">{options.map((price) => <div key={price}>
+          <span><strong>{usd(price)}</strong>{amount != null && <small>{Math.max(0, Math.floor(amount / price))} buy-ins equivalentes</small>}</span>
+          <div className="entry-counter">
+            <button type="button" aria-label={'Quitar entrada de ' + usd(price)} disabled={!Number(prices[price])} onClick={() => changeCount(price, -1)}>−</button>
+            <TextField label={'Entradas de ' + usd(price)} type="number" inputMode="numeric" min="0" max="10000" placeholder="0" value={prices[price] ?? ''} onChange={(e) => setPrices({ ...prices, [price]: e.target.value })} />
+            <button type="button" aria-label={'Añadir entrada de ' + usd(price)} disabled={Number(prices[price]) >= 10000} onClick={() => changeCount(price, 1)}>+</button>
+          </div>
+        </div>)}</div>
+        <div className="form-grid">
+          <MoneyField label="Otro buy-in (USD)" value={customPrice} onChange={(e) => setCustomPrice(e.target.value)} />
+          <TextField label="Cantidad de ese buy-in" type="number" min="0" max="10000" value={customCount} onChange={(e) => setCustomCount(e.target.value)} />
+        </div>
+        {error && <p role="alert" className="error">{error}</p>}
+        {scenario && settings.moneyLimit != null && scenario.cost > settings.moneyLimit &&
+          <p className="attention" role="status">La exposición supera tu límite personal por {usd(scenario.cost - settings.moneyLimit)}.</p>}
+        {scenario && amount > 0 && <p className="subtle-line">Referencias hipotéticas, sin garantía de seguridad · {[50, 100, 150].map((count) => count + ' entradas a ' + usd(Math.floor(amount / count))).join(' · ')}</p>}
+        {scenario && <div className="balance-breakdown planner-results">
+          <div><span>Coste total</span><strong>{usd(scenario.cost)}</strong></div>
+          <div><span>ABI del escenario</span><strong>{scenario.average == null ? '—' : usd(scenario.average)}</strong></div>
+          <div><span>Exposición</span><strong>{scenario.fraction == null ? '—' : (scenario.fraction * 100).toFixed(1) + '%'}</strong></div>
+          <div><span>Saldo si pierdes todo</span><strong className={financialClass(scenario.remaining)}>{usd(scenario.remaining)}</strong></div>
+          <div><span>Saldo sobre la reserva</span><strong>{usd(scenario.aboveReserve)}</strong></div>
+          <div><span>{buyIns} buy-ins de referencia</span><strong>{amount > 0 ? usd(Math.floor(amount / buyIns)) + ' por entrada' : '—'}</strong></div>
+        </div>}
+      </Card>
+    </div>
+  </>
+}
