@@ -84,11 +84,11 @@ try {
   await p.getByText('$15.00', { exact: true }).first().waitFor()
   await p.getByText('Torneo', { exact: false }).first().click()
   await photo(p, 'Torneo')
-  await form.getByRole('button',{name:'$1.00',exact:true}).click()
+  await form.getByRole('button', { name: '$1.00', exact: true }).click()
   await save()
-  await p.getByText('$14.00',{exact:true}).first().waitFor()
-  await p.getByText('Evolución',{exact:true}).click()
-  await photo(p,'Bankroll')
+  await p.getByText('$14.00', { exact: true }).first().waitFor()
+  await p.getByText('Evolución', { exact: true }).click()
+  await photo(p, 'Bankroll')
   await tap(p, 'Más')
   await photo(p, 'Mas')
   for (const name of ['Universidad', 'Compras', 'Proyectos', 'Diario']) {
@@ -101,6 +101,21 @@ try {
     }
     await tap(p, 'Más')
   }
+  await p.getByText('Memoria').first().click()
+  await p
+    .locator('input[type=file]')
+    .setInputFiles({
+      name: 'test.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(
+        JSON.stringify({ format: 'diego-profile-1', memory: { projects: 'Galería digital' } }),
+      ),
+    })
+  await p.getByText('Revisa y guarda el perfil.').waitFor()
+  await tap(p, 'Guardar perfil')
+  await p.getByText('Perfil guardado.').waitFor()
+  await photo(p, 'Memoria')
+  await tap(p, 'Más')
   await p.getByText('Respaldos').first().click()
   const download = p.waitForEvent('download')
   await p.getByText('Exportar respaldo').click()
@@ -116,13 +131,11 @@ try {
     await tap(b, 'Más')
     await b.getByText('Respaldos').first().click()
   }
-  await b
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'bad.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from('{"format":"diego-local","data":{}}'),
-    })
+  await b.locator('input[type=file]').setInputFiles({
+    name: 'bad.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"format":"diego-local","data":{}}'),
+  })
   await b.getByText(/dañado/).waitFor()
   await tap(b, 'Dinero')
   await b.locator('h2').filter({ hasText: '200.00' }).waitFor()
@@ -134,6 +147,38 @@ try {
   await b.getByText('Revisar borrador').waitFor()
   await tap(b, 'Póker')
   await b.getByText('$14.00', { exact: true }).first().waitFor()
+  await tap(b, 'Hoy')
+  const capture = async (phrase) => {
+    await b.getByLabel('Registro rápido').fill(phrase)
+    await tap(b, 'Revisar')
+  }
+  await capture('Terminé una exposición de Galería')
+  assert.equal(await b.locator('select[name=project]').inputValue(), 'Galería digital')
+  await tap(b, 'Confirmar')
+  await b.getByRole('dialog').waitFor({ state: 'hidden' })
+  await capture('Gasté 20 pesos en comida')
+  await photo(b, 'Registro')
+  await tap(b, 'Confirmar')
+  await b.getByRole('dialog').waitFor({ state: 'hidden' })
+  await b.reload()
+  await tap(b, 'Dinero')
+  await b.locator('h2').filter({ hasText: '180.00' }).waitFor()
+  await b.getByText('Importar CSV').click()
+  const csv = {
+    name: 'test.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('fecha,cuenta,importe,concepto,categoria\n2020-01-02,Banco,-5,Metro,Viajes'),
+  }
+  await b.getByLabel('Estado de cuenta').setInputFiles(csv)
+  await tap(b, 'Confirmar importación')
+  await b.locator('h2').filter({ hasText: '175.00' }).waitFor()
+  await b.getByLabel('Estado de cuenta').setInputFiles(csv)
+  await b.getByText('1 posibles duplicados omitidos.').waitFor()
+  await tap(b, 'Más')
+  await b.getByText('Cronología').first().click()
+  await tap(b, 'Semana')
+  await b.getByText('Terminé una exposición de Galería').waitFor()
+  await photo(b, 'Archivo')
   assert.deepEqual(errors, [])
   console.log(
     'Local · offline · transferencias · agenda · diario · póker · restauración doble · JSON dañado · 375/390/1366 OK',

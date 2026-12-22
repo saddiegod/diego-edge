@@ -27,7 +27,8 @@ export function write(state, kind, payload, existing) {
   const row = {
     id: old?.id ?? crypto.randomUUID(),
     kind,
-    payload,
+    payload:
+      old?.payload.project && kind === 'journal' ? { project: old.payload.project, ...payload } : payload,
     revision: (old?.revision ?? 0) + 1,
     updated_at: new Date().toISOString(),
   }
@@ -84,6 +85,22 @@ export async function unpack(file) {
 }
 export function merge(current, incoming) {
   const result = { ...incoming, ...current }
+  const m = incoming.memory
+  if (m !== undefined) {
+    if (
+      !m ||
+      typeof m !== 'object' ||
+      Array.isArray(m) ||
+      Object.values(m).some((v) => typeof v !== 'string') ||
+      (m.primary && !['USD', 'MXN'].includes(m.primary))
+    )
+      throw Error('Perfil inválido.')
+    if (Object.keys(m).length) {
+      if (Object.keys(current.memory || {}).length && JSON.stringify(current.memory) !== JSON.stringify(m))
+        throw Error('Los perfiles difieren. Importa en un espacio vacío.')
+      result.memory = m
+    }
+  }
   for (const name of ['records', 'legacySessions', 'legacyDailyHabits', 'financialHistory', 'revisions']) {
     const index = new Map()
     for (const row of [...current[name], ...incoming[name]]) {

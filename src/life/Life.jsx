@@ -1,3 +1,5 @@
+import { Statement } from '../local/Statement.jsx'
+import { lines, nextMonth, clean, patterns, flow } from '../local/context.js'
 import { useState } from 'react'
 import { Dialog } from '../views/ui.jsx'
 import { wallet, cash, cents, grades, kinds, upcoming } from './model.js'
@@ -188,7 +190,7 @@ function Editor({ item, rows, today, close, save }) {
               min: 0,
               max: 10,
               step: 0.01,
-              defaultValue: item.goal ?? 8.8,
+              defaultValue: item.goal ?? '',
             })}
           </>
         )}
@@ -252,7 +254,7 @@ function Editor({ item, rows, today, close, save }) {
     </Dialog>
   )
 }
-export function Life({ rows, today, save, initial, available }) {
+export function Life({ rows, today, save, initial, available, memory, records, update }) {
   const [tab] = useState(initial === 'USD' ? 'Dinero' : initial || 'Dinero')
   const [currency, setCurrency] = useState(initial === 'USD' ? 'USD' : 'MXN')
   const [item, edit] = useState(null)
@@ -262,7 +264,17 @@ export function Life({ rows, today, save, initial, available }) {
   const of = (type) => rows.filter((x) => x.type === type)
   function add(type) {
     return (
-      <button disabled={!available} onClick={() => edit({ type, currency, account: w.accounts[0]?.id })}>
+      <button
+        disabled={!available}
+        onClick={() =>
+          edit({
+            type,
+            currency,
+            account: w.accounts[0]?.id,
+            ...(type === 'course' && memory.goal ? { goal: memory.goal } : {}),
+          })
+        }
+      >
         + {kinds[type]}
       </button>
     )
@@ -323,9 +335,70 @@ export function Life({ rows, today, save, initial, available }) {
             {add('account')}
             {add('bill')}
           </div>
+          {lines(memory.banks)
+            .filter((n) => !of('account').some((a) => clean(a.title) === clean(n)))
+            .map((n) => (
+              <button
+                className="row"
+                key={n}
+                onClick={() => edit({ type: 'account', title: n, currency, group: 'Banco' })}
+              >
+                {n}
+                <span>Configurar ＋</span>
+              </button>
+            ))}
           {w.accounts.map((a) => line(a, a.group, money(a.balance)))}
+          {patterns(w.moves)
+            .filter((x) => !bills.some((b) => clean(b.title) === x.name))
+            .slice(0, 2)
+            .map((x) => (
+              <button
+                className="row"
+                key={JSON.stringify([x.name, x.account, x.amount])}
+                onClick={() =>
+                  edit({
+                    type: 'bill',
+                    group: 'Suscripción',
+                    title: x.name,
+                    monthly: true,
+                    currency,
+                    amount: x.amount,
+                  })
+                }
+              >
+                <div>
+                  <small>¿Pago mensual? · {x.months.size} meses</small>
+                  {x.name}
+                </div>
+                <span>{money(x.amount)} ＋</span>
+              </button>
+            ))}
           {bills.length > 0 && <h3>Por pagar · {money(bills.reduce((n, x) => n + x.amount, 0))}</h3>}
-          {bills.map((b) => line(b, b.group + ' · ' + b.due, money(b.amount)))}
+          {bills.map((b) => (
+            <div key={b.id}>
+              {line(b, b.group + ' · ' + b.due, money(b.amount))}
+              {b.monthly && (
+                <button
+                  className="back"
+                  onClick={async () => {
+                    if (confirm('¿Avanzar un mes sin registrar un gasto?')) {
+                      try {
+                        await save(b, {
+                          ...b,
+                          due: nextMonth(b.due, b.anchor),
+                          anchor: b.anchor || Number(b.due.slice(-2)),
+                        })
+                      } catch (err) {
+                        alert(err.message)
+                      }
+                    }
+                  }}
+                >
+                  Siguiente vencimiento →
+                </button>
+              )}
+            </div>
+          ))}
           {budget &&
             line(
               budget,
@@ -334,6 +407,17 @@ export function Life({ rows, today, save, initial, available }) {
             )}
           {goals.map((g) =>
             line(g, 'Meta · ' + money(g.amount), money(w.accounts.find((a) => a.id === g.account).balance)),
+          )}
+          {w.moves.length > 0 && (
+            <details>
+              <summary>Flujo mensual</summary>
+              {flow(w.moves).map(([month, value]) => (
+                <div className="row" key={month}>
+                  {month}
+                  <span>{money(value)}</span>
+                </div>
+              ))}
+            </details>
           )}
           {w.moves.length > 0 && <h3>Movimientos</h3>}
           {w.moves.map((m) =>
@@ -396,6 +480,9 @@ export function Life({ rows, today, save, initial, available }) {
               </details>
             </>
           )}
+          {w.accounts.length > 0 && (
+            <Statement key={currency} accounts={w.accounts} {...{ rows, update, today }} />
+          )}
           {of('bill').some((b) => b.done && b.currency === currency) && (
             <details>
               <summary>Pagos cerrados</summary>
@@ -411,6 +498,13 @@ export function Life({ rows, today, save, initial, available }) {
             {add('course')}
             {of('course').length > 0 && add('grade')}
           </div>
+          {records
+            .filter((r) => r.kind === 'score')
+            .map((r) => (
+              <p key={r.id}>
+                {r.payload.subject} · {r.payload.score} <small>Sin ponderar</small>
+              </p>
+            ))}
           {of('course').map((c) => {
             const g = grades(rows, c.id, c.goal)
             return (
@@ -436,6 +530,21 @@ export function Life({ rows, today, save, initial, available }) {
       ) : tab === 'Proyectos' ? (
         <>
           {add('project')}
+          {lines(memory.projects)
+            .filter((n) => !of('project').some((p) => clean(p.title) === clean(n)))
+            .map((n) => (
+              <div key={n}>
+                <button className="row" onClick={() => edit({ type: 'project', title: n })}>
+                  {n}
+                  <span>＋</span>
+                </button>
+                {records
+                  .filter((r) => r.payload.project === n)
+                  .map((r) => (
+                    <p key={r.id}>{r.payload.note}</p>
+                  ))}
+              </div>
+            ))}
           {of('project').map((p) => (
             <section key={p.id}>
               {line(
@@ -443,6 +552,11 @@ export function Life({ rows, today, save, initial, available }) {
                 [p.group, p.due, p.action].filter(Boolean).join(' · '),
                 p.done ? 'Cerrado' : 'Activo',
               )}
+              {records
+                .filter((r) => r.payload.project === p.title)
+                .map((r) => (
+                  <p key={r.id}>{r.payload.note}</p>
+                ))}
               {p.link?.startsWith('https://') && (
                 <a href={p.link} target="_blank" rel="noreferrer">
                   Abrir enlace ↗
@@ -454,6 +568,13 @@ export function Life({ rows, today, save, initial, available }) {
       ) : (
         <>
           {add('order')}
+          {records
+            .filter((r) => r.kind === 'purchase')
+            .map((r) => (
+              <p key={r.id}>
+                {r.payload.title} · {r.payload.day}
+              </p>
+            ))}
           {of('order').map((o) =>
             line(
               o,

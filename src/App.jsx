@@ -1,3 +1,4 @@
+import { Memory, Archive } from './local/Memory.jsx'
 import { useEffect, useState, lazy, Suspense } from 'react'
 import { read, commit, write } from './local/store.js'
 import { Day } from './local/Day.jsx'
@@ -12,6 +13,7 @@ const tabs = ['Hoy', 'Dinero', 'Póker', 'Más']
 const spaces = ['Dinero', 'Universidad', 'Proyectos', 'Compras']
 export default function App() {
   const [state, set] = useState(null)
+  const [text, setText] = useState('')
   const [page, setPage] = useState('Hoy')
   const [currency, unit] = useState('MXN')
   const [stamp, tick] = useState(() => dateTimeAt())
@@ -35,7 +37,7 @@ export default function App() {
   }, [])
   if (!state) return <main role="status">{error}</main>
   function go(name, code) {
-    unit(code || 'MXN')
+    unit(code || state.memory?.primary || 'MXN')
     setPage(name)
     window.scrollTo(0, 0)
   }
@@ -55,6 +57,7 @@ export default function App() {
     reserve: 0,
   }
   const open = (kind, context = {}) => show({ kind, context })
+  const memory = state.memory || {}
   const notes = records.filter(
     (x) =>
       x.kind === 'journal' && !x.payload.lifeV1 && !x.payload.personalDocument && !x.payload.healthType,
@@ -68,9 +71,14 @@ export default function App() {
             ‹ Más
           </button>
         )}
-        {page === 'Hoy' && <Day {...{ today, clock, records, rows, save, go }} />}
+        {page === 'Hoy' && (
+          <Day {...{ today, clock, records, rows, save, go, memory, update, text, setText }} />
+        )}
+        {page === 'Memoria' && <Memory {...{ memory, rows, update }} />}
+        {page === 'Cronología' && <Archive records={records} legacy={state.legacySessions} />}
         {spaces.includes(page) && (
           <Life
+            {...{ memory, records, update }}
             rows={rows}
             today={today}
             available
@@ -78,7 +86,16 @@ export default function App() {
             save={(x, data) =>
               save(
                 'journal',
-                { day: data.day || today, lifeV1: { ...data, type: x.type } },
+                {
+                  day: data.day || records.find((r) => r.id === x.id)?.payload.day || today,
+                  lifeV1: {
+                    ...data,
+                    type: x.type,
+                    ...(x.monthly && data.group === 'Suscripción'
+                      ? { monthly: true, ...(x.due === data.due && x.anchor ? { anchor: x.anchor } : {}) }
+                      : {}),
+                  },
+                },
                 x.id ? x : null,
               )
             }
@@ -87,12 +104,14 @@ export default function App() {
         {page === 'Más' && (
           <>
             <h1>Más</h1>
-            {['Diario', 'Proyectos', 'Universidad', 'Compras', 'Respaldos'].map((name) => (
-              <button key={name} className="row" onClick={() => go(name)}>
-                {name}
-                <span>›</span>
-              </button>
-            ))}
+            {['Cronología', 'Diario', 'Proyectos', 'Universidad', 'Compras', 'Memoria', 'Respaldos'].map(
+              (name) => (
+                <button key={name} className="row" onClick={() => go(name)}>
+                  {name}
+                  <span>›</span>
+                </button>
+              ),
+            )}
           </>
         )}
         {page === 'Diario' && (

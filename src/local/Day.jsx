@@ -1,45 +1,23 @@
+import { Capture } from './Capture.jsx'
+import { timeline } from './context.js'
 import { useState } from 'react'
 import { addDays, weekOf } from '../domain/dates.js'
 import { dayEntries, withOccurrence } from '../domain/personal.js'
 import { upcoming, cash } from '../life/model.js'
 import { Icon, Dialog } from '../views/ui.jsx'
 
-function Dial({ clock }) {
-  const [hour, minute] = clock.split(':').map(Number)
-  const progress = (hour + minute / 60) / 24
-  return (
-    <div className="dial">
-      <svg viewBox="0 0 340 154" aria-hidden="true">
-        {Array.from({ length: 97 }, (_, i) => (
-          <path
-            key={i}
-            transform={'rotate(' + ((i / 96) * 150 - 75) + ' 170 174)'}
-            d={'M170 9v' + (i % 4 ? 6 : 14)}
-            stroke={i / 96 <= progress ? '#dac49a' : '#41423f'}
-            strokeWidth="1.4"
-          />
-        ))}
-        <circle
-          cx="170"
-          cy="17"
-          r="5"
-          fill="#f7deb1"
-          transform={'rotate(' + (progress * 150 - 75) + ' 170 174)'}
-        />
-      </svg>
-      <time>{clock}</time>
-      <small>CDMX</small>
-    </div>
-  )
-}
-export function Day({ today, clock, records, save, rows, go }) {
+export function Day({ today, clock, records, save, rows, go, memory, update, text, setText }) {
   const [date, pick] = useState(null)
   const dateKey = date || today
   const [editor, edit] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const events = dayEntries(records, dateKey)
-  const due = upcoming(rows).filter((x) => (dateKey === today ? x.due <= today : x.due === dateKey))
+  const due = upcoming(rows).filter((x) =>
+    dateKey === today ? x.due <= addDays(today, 3) : x.due === dateKey,
+  )
+  const recent = timeline(records).filter((x) => x.day === dateKey && x.tag !== 'Agenda')
+  const project = rows.find((x) => x.type === 'project' && !x.done && x.action && !due.includes(x))
   const week = weekOf(dateKey)[0]
   async function submit(e) {
     e.preventDefault()
@@ -53,6 +31,7 @@ export function Day({ today, clock, records, save, rows, go }) {
         base
           ? withOccurrence(base, editor.source, data)
           : { ...data, category: 'personal', planned: 0, completed: {}, repeat: false },
+        editor.record,
       )
       edit(null)
     } catch (err) {
@@ -103,12 +82,19 @@ export function Day({ today, clock, records, save, rows, go }) {
         })}
       </div>
       {dateKey === today ? (
-        <Dial clock={clock} />
+        <div className="now">
+          <span>{clock}</span>
+          <i
+            style={{ '--progress': (Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3))) / 14.4 + '%' }}
+          />
+        </div>
       ) : (
         <button className="back" onClick={() => pick(null)}>
           Volver a hoy
         </button>
       )}
+      <Capture {...{ records, rows, memory, update, go, text, setText, today, dateKey }} />
+      {memory.birthday === dateKey.slice(5) && <p>Cumpleaños · {memory.name}</p>}
       {due.map((x) => (
         <button
           className="row"
@@ -116,7 +102,9 @@ export function Day({ today, clock, records, save, rows, go }) {
           onClick={() => go({ project: 'Proyectos', order: 'Compras', bill: 'Dinero' }[x.type], x.currency)}
         >
           {x.title}
-          <span>{x.amount != null ? cash(x.amount, x.currency) : x.due} ↗</span>
+          <span>
+            {x.due} {x.amount != null ? cash(x.amount, x.currency) : ''} ↗
+          </span>
         </button>
       ))}
       {events.map((x) => (
@@ -141,6 +129,23 @@ export function Day({ today, clock, records, save, rows, go }) {
           </button>
         </div>
       ))}
+      {dateKey === today && project && events.length < 3 && (
+        <button className="row" onClick={() => go('Proyectos')}>
+          {project.title}
+          <span>{project.action} ↗</span>
+        </button>
+      )}
+      {recent.length > 0 && (dateKey !== today || clock >= '18:00' || !events.length) && (
+        <button className="row" onClick={() => go('Cronología')}>
+          <div>
+            <small>
+              {recent.length} · {recent[0].tag}
+            </small>
+            {String(recent[0].title).slice(0, 48)}
+          </div>
+          <span>↗</span>
+        </button>
+      )}
       <button className="add" onClick={() => edit({})}>
         <Icon name="plus" /> Pendiente
       </button>

@@ -297,7 +297,102 @@ textarea[name='note'] {
 .studio .life-total h2 {
   font-variant-numeric: tabular-nums;
 }
-.studio .life-row strong{flex-shrink:0;max-width:49%;overflow-wrap:normal;word-break:normal}
-.studio .life-row span{min-width:0}
-.studio .life-row small{line-height:1.5}
-.studio .life-row strong{font-size:clamp(13px,3.8vw,16px)}
+.studio .life-row strong {
+  flex-shrink: 0;
+  max-width: 49%;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.studio .life-row span {
+  min-width: 0;
+}
+.studio .life-row small {
+  line-height: 1.5;
+}
+.studio .life-row strong {
+  font-size: clamp(13px, 3.8vw, 16px);
+}
+.now {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.82rem;
+  margin: 28px 0 16px;
+  font-variant-numeric: tabular-nums;
+}
+.now i {
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(to right, #dbc293 var(--progress), #2e302f var(--progress));
+  position: relative;
+}
+.now i:before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: var(--progress);
+  background: #edd4a8;
+  width: 7px;
+  height: 7px;
+  border-radius: 100%;
+}
+.capture {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  background: #191a1b;
+  border-radius: 26px;
+  border: 1px solid #ffffff10;
+  margin: 1.5rem 0;
+}
+.capture input,
+.capture button {
+  background: none;
+  border: 0;
+}
+.capture button {
+  background: #ead3aa;
+  color: #201e1a;
+  border-radius: 50%;
+  width: 44px;
+  flex: none;
+  padding: 0;
+}
+.capture:focus-within {
+  border-color: #b39e7c;
+}
+.receipt,
+.studio .life-controls button[aria-pressed='true'] {
+  color: var(--accent);
+  background: #26231e;
+}
+.studio .life-controls button[aria-pressed='false'] {
+  background: transparent;
+  color: var(--muted);
+}
+.moment {
+  border-left: 1px solid #524837;
+  padding: 0.2rem 1rem 1.2rem;
+  white-space: pre-wrap;
+}
+.moment small {
+  color: var(--accent);
+}
+.life-form details label {
+  margin-block: 0.75rem;
+}
+.studio .editor button.primary {
+  background: #e9cf9e;
+  color: #191815;
+}
+.studio .capture input,
+.studio input[type='search'],
+.studio textarea {
+  min-width: 0;
+  font-size: 16px;
+}
+.studio .moment div {
+  overflow-wrap: anywhere;
+}
