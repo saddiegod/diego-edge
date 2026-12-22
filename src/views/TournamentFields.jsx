@@ -141,7 +141,7 @@ export function TournamentFields({ item, today, sessionRows, templateRows, templ
         {prices.map((price) => <button type="button" key={price} aria-pressed={!custom && buyIn === dollarsInput(price)} onClick={() => {
           setBuyIn(dollarsInput(price)); setCustom(false)
         }}>{usd(price)}</button>)}
-        <button type="button" aria-pressed={custom} onClick={() => setCustom(true)}>Otro importe</button>
+        <button type="button" aria-pressed={custom} onClick={() => setCustom(true)}>Otro</button>
       </div>
       {custom ? <MoneyField label="Buy-in por entrada con comisión (USD)" name="buyIn" value={buyIn}
         onChange={(event) => setBuyIn(event.target.value)} required /> : <input type="hidden" name="buyIn" value={buyIn} />}

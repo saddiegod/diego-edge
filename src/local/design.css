@@ -1,0 +1,303 @@
+:root {
+  --bg: #0b0c0d;
+  --text: #f5f2e9;
+  --surface: #151617;
+  --raised: #1b1c1e;
+  --line: #292a2b;
+  --accent: #e9cf9e;
+  --muted: #a5a5a1;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+}
+.studio main {
+  width: min(100%, 680px);
+  margin: auto;
+  padding: calc(38px + env(safe-area-inset-top)) clamp(20px, 5vw, 36px)
+    calc(132px + env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+}
+.studio h1,
+.studio .life h1 {
+  font:
+    500 clamp(46px, 11vw, 62px)/1.14 Georgia,
+    serif;
+  letter-spacing: -0.055em;
+  margin: 0 0 30px;
+}
+.dayhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dayhead small,
+.poker-total small,
+.life-total > small {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--accent);
+}
+.dayhead h1 {
+  margin: 0.2rem 0 0;
+  text-transform: capitalize;
+}
+.calendar,
+.file {
+  position: relative;
+  cursor: pointer;
+}
+.calendar {
+  padding: 12px;
+  border-radius: 50%;
+  background: var(--raised);
+}
+.calendar input,
+.file input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.calendar:focus-within,
+.file:focus-within {
+  outline: 2px solid var(--accent);
+}
+.week,
+.dock,
+.task,
+.add,
+.life-controls {
+  display: flex;
+  align-items: center;
+}
+.week {
+  margin: 2rem 0 0;
+  justify-content: space-between;
+}
+.week button,
+.dock button,
+.row,
+.task button,
+.back {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.week button {
+  font-size: 12px;
+  color: var(--muted);
+  width: 14.28%;
+  padding: 10px 0;
+  border-radius: 30px;
+}
+.week b {
+  display: block;
+  font-weight: 500;
+  color: var(--text);
+  font-size: 17px;
+  margin-top: 7px;
+}
+.week button[aria-pressed='true'],
+.week [aria-pressed='true'] b {
+  background: var(--accent);
+  color: #221e18;
+}
+.dial {
+  position: relative;
+  margin: clamp(36px, 8vh, 85px) auto 34px;
+  max-width: 400px;
+  text-align: center;
+}
+.dial svg {
+  width: 100%;
+}
+.dial time {
+  position: absolute;
+  inset: auto 0 7%;
+  font-size: clamp(44px, 13vw, 60px);
+  font-weight: 300;
+  letter-spacing: -0.065em;
+  font-variant-numeric: tabular-nums;
+}
+.dial small {
+  display: block;
+  letter-spacing: 0.2em;
+  font-size: 10px;
+}
+.dock {
+  position: fixed;
+  z-index: 5;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(430px, calc(100% - 32px));
+  background: #1b1c1ded;
+  backdrop-filter: blur(20px);
+  padding: 6px;
+  border: 1px solid #ffffff15;
+  border-radius: 40px;
+}
+.dock button {
+  width: 25%;
+  border-radius: 34px;
+  font-size: 12px;
+  color: #aaa;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 0;
+}
+.dock b {
+  height: 20px;
+  letter-spacing: 2px;
+}
+.dock [aria-current] {
+  background: #33322f;
+  color: #f6dbad;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  gap: 10px;
+  min-height: 64px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 17px;
+}
+.row span,
+.row time,
+.fine,
+.back,
+.poker-total p {
+  color: var(--muted);
+  font-size: 0.91rem;
+}
+.row small {
+  display: block;
+}
+.task button:first-child {
+  min-width: 44px;
+  font-size: 25px;
+  color: var(--accent);
+}
+.task .row span {
+  color: var(--text);
+  font-size: 1rem;
+}
+.add {
+  gap: 9px;
+  border-radius: 28px;
+  padding: 12px 21px;
+  margin: 1rem auto;
+  background: #1e1e1c;
+  color: #f6dbad;
+}
+.back {
+  margin-bottom: 1rem;
+}
+.note {
+  display: grid;
+  padding: 1rem 0;
+}
+.studio .life-controls button:first-child,
+.primary {
+  background: var(--accent);
+  color: #191815;
+  border-color: transparent;
+}
+.studio .life-controls button {
+  border-radius: 28px;
+  font-size: 0.89rem;
+  min-height: 46px;
+}
+.studio .life-total,
+.poker-total {
+  padding: 1.5rem 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+}
+.studio .life-total h2,
+.poker-total h2 {
+  font-size: clamp(28px, 7.5vw, 44px);
+  font-weight: 450;
+  letter-spacing: -0.045em;
+  margin: 0.55rem 0;
+}
+.life-total select {
+  border: none;
+  background: var(--raised);
+  border-radius: 24px;
+}
+.studio .life summary {
+  color: #b8b9b6;
+  font-size: 0.94rem;
+}
+.life-form input,
+.editor input,
+.editor select,
+.editor textarea {
+  font-size: 16px;
+}
+textarea[name='note'] {
+  min-height: 24vh;
+  font:
+    19px/1.65 Georgia,
+    serif;
+}
+@media (max-width: 740px) {
+  dialog[open] {
+    margin: auto 0 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 92dvh;
+    border-radius: 24px 24px 0 0;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .studio main {
+    animation: appear 0.16s ease-out;
+  }
+  button:active {
+    transform: scale(0.98);
+  }
+  @keyframes appear {
+    from {
+      opacity: 0.4;
+      transform: translateY(4px);
+    }
+  }
+}
+.week [aria-pressed='true'] b {
+  background: none;
+}
+.week button {
+  max-width: 48px;
+}
+.poker-total .row {
+  margin-top: 0.5rem;
+}
+.studio details > summary {
+  padding-block: 14px;
+  color: var(--muted);
+}
+.studio .poker-total details {
+  margin-top: 16px;
+}
+.studio .life-form label {
+  font-size: 0.9rem;
+}
+.studio .life-form label input,
+.studio .life-form label select {
+  font-size: 16px;
+}
+.studio .life-total h2 {
+  font-variant-numeric: tabular-nums;
+}
+.studio .life-row strong{flex-shrink:0;max-width:49%;overflow-wrap:normal;word-break:normal}
+.studio .life-row span{min-width:0}
+.studio .life-row small{line-height:1.5}
+.studio .life-row strong{font-size:clamp(13px,3.8vw,16px)}

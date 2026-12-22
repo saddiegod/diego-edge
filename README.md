@@ -1,3 +1,5 @@
+> Versión local vigente · [Uso, respaldo y recuperación de datos anteriores](LOCAL.md). La documentación de Supabase y acceso remoto que sigue corresponde a versiones anteriores.
+
 # Diego
 
 Aplicación privada para organizar el día, cuidar hábitos y estudiar póker. Entra en **Hoy** para elegir una rutina o añadir una actividad. **Agenda** reúne el calendario y los hábitos. **Bienestar** conserva el diario, los registros y la pausa voluntaria. **Póker** abre el bankroll, los torneos, las sesiones, el laboratorio y el importador sintético.

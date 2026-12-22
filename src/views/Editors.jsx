@@ -1,6 +1,6 @@
 import { VisualCard } from './VisualCards.jsx'
 import { TournamentFields } from './TournamentFields.jsx'
-import { GAMES, FORMATS, SPEEDS, parseQuickPrices, quickPrices, tournamentTitle } from '../domain/tournaments.js'
+import { parseQuickPrices, quickPrices, tournamentTitle } from '../domain/tournaments.js'
 import { HandBuilder } from './HandBuilder.jsx'
 import { validateDraft } from '../domain/handReplay.js'
 import { useRef, useState } from 'react'
@@ -14,7 +14,6 @@ const labels = {
   session: 'Sesión', journal: 'Nota del diario', activity: 'Actividad', checkin: 'Estado antes de jugar', hand: 'Mano',
 }
 const platformChoices = ['GGPoker', 'WPT Global']
-const widgetLabels = { bankroll: 'Bankroll', performance: 'Rendimiento de torneos', time: 'Tiempo semanal', today: 'Hoy', readiness: 'Antes de jugar' }
 const documentText = (value) => String(value ?? '').trim()
 const valueOf = (form, name) => documentText(form.get(name))
 const csvText = (form, name) => valueOf(form, name).split(',').map((item) => item.trim()).filter(Boolean)
@@ -152,17 +151,6 @@ function collectTournament(form, item, templateOnly, finishing, partial) {
 }
 
 function PreferenceFields({ item }) {
-  const [widgets, setWidgets] = useState(() => [...new Set([...(item.widgets ?? Object.keys(widgetLabels)), 'performance'])])
-  const [order, setOrder] = useState([...widgets, ...Object.keys(widgetLabels).filter((key) => !widgets.includes(key))])
-  function move(index, direction) {
-    const next = [...order]
-    const position = index + direction
-    if (position < 0 || position >= next.length) return
-    const displaced = next[position]
-    next[position] = next[index]
-    next[index] = displaced
-    setOrder(next)
-  }
   return <>
     <div className="form-grid">
       <MoneyField name="opening" label="Capital inicial (USD)" defaultValue={dollarsInput(item.opening)} />
@@ -170,46 +158,8 @@ function PreferenceFields({ item }) {
       <MoneyField name="moneyLimit" label="Límite personal por combinación (USD)" defaultValue={dollarsInput(item.moneyLimit)} />
       <TextField name="hours" label="Límite semanal de póker (horas)" type="number" min="0.25" max="168" step=".25" defaultValue={item.limit ? item.limit / 60 : ''} />
       <TextField name="pauseUntil" label="Pausa voluntaria hasta (día inclusive)" type="date" defaultValue={item.pauseUntil ?? ''} />
-      <TextField name="accent" label="Color de acento" type="color" defaultValue={item.accent ?? '#b3adff'} />
     </div>
-    <details className="disclosure"><summary>Registro y calendario</summary>
-      <div className="form-grid">
-        <TextField name="buyIns" label="Buy-ins frecuentes (USD, separados por comas)" defaultValue={quickPrices(item).map(dollarsInput).join(', ')} />
-        <TextField name="defaultPlatform" label="Plataforma predeterminada" maxLength="100" defaultValue={item.defaultPlatform ?? ''} placeholder="Usar la última" />
-        <Field label="Modalidad predeterminada"><select name="defaultGame" defaultValue={item.defaultGame ?? ''}>
-          <option value="">Usar la última</option>{GAMES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select></Field>
-        <Field label="Velocidad predeterminada"><select name="defaultSpeed" defaultValue={item.defaultSpeed ?? ''}>
-          <option value="">Usar la última</option>{SPEEDS.map((speed) => <option key={speed}>{speed}</option>)}
-        </select></Field>
-        <Field label="Vista inicial de agenda"><select name="calendarView" defaultValue={item.calendarView ?? 'week'}>
-          <option value="week">Semana</option><option value="day">Día</option>
-        </select></Field>
-        <Field label="Tamaño de texto"><select name="textSize" defaultValue={item.textSize ?? 'normal'}>
-          <option value="normal">Normal</option><option value="large">Grande</option>
-        </select></Field>
-      </div>
-      <details className="disclosure"><summary>Preferencias por modalidad</summary>
-        {GAMES.map(([key, label], i) => <fieldset key={key}><legend>{label}</legend><div className="form-grid">
-          <Field label={'Formato de ' + label}><select name={'gameFormat' + i} defaultValue={item.gameDefaults?.[key]?.format ?? ''}>
-            <option value="">Usar el último</option>{FORMATS.map((format) => <option key={format}>{format}</option>)}
-          </select></Field>
-          <Field label={'Velocidad de ' + label}><select name={'gameSpeed' + i} defaultValue={item.gameDefaults?.[key]?.speed ?? ''}>
-            <option value="">Usar la última</option>{SPEEDS.map((speed) => <option key={speed}>{speed}</option>)}
-          </select></Field>
-          <TextField label={'Plataforma de ' + label} name={'gamePlatform' + i} maxLength="100" defaultValue={item.gameDefaults?.[key]?.platform ?? ''} placeholder="Usar la última" />
-        </div></fieldset>)}
-      </details>
-    </details>
-    <p className="muted">El capital inicial es el saldo antes de los movimientos y resultados activos del historial.</p>
-    <fieldset><legend>Tarjetas de Inicio</legend>
-      {order.map((key, index) => <div className="widget-order" key={key}>
-        <label className="check"><input type="checkbox" disabled={key === 'performance'} checked={widgets.includes(key)} onChange={(event) => setWidgets(event.target.checked ? [...widgets, key] : widgets.filter((value) => value !== key))} />{widgetLabels[key]}</label>
-        <button type="button" aria-label={'Subir ' + widgetLabels[key]} disabled={index === 0} onClick={() => move(index, -1)}>↑</button>
-        <button type="button" aria-label={'Bajar ' + widgetLabels[key]} disabled={index === order.length - 1} onClick={() => move(index, 1)}>↓</button>
-      </div>)}
-      <input type="hidden" name="widgets" value={order.filter((key) => widgets.includes(key)).join(',')} />
-    </fieldset>
+    <TextField name="buyIns" label="Entradas frecuentes (USD)" defaultValue={quickPrices(item).map(dollarsInput).join(', ')} />
   </>
 }
 
@@ -310,14 +260,10 @@ function HandFields({ item, today, sessionRows, tournamentRows }) {
 const collectors = {
   settings(form, item) {
     const hours = valueOf(form, 'hours')
-    const gameDefaults = Object.fromEntries(GAMES.map(([key], i) => [key, {
-      format: valueOf(form, 'gameFormat' + i), speed: valueOf(form, 'gameSpeed' + i), platform: valueOf(form, 'gamePlatform' + i),
-    }]))
-    return { ...item, gameDefaults, buyIns: parseQuickPrices(valueOf(form, 'buyIns')), defaultPlatform: valueOf(form, 'defaultPlatform') || null,
-      defaultGame: valueOf(form, 'defaultGame') || null, defaultSpeed: valueOf(form, 'defaultSpeed') || null, calendarView: valueOf(form, 'calendarView'), textSize: valueOf(form, 'textSize'),
+    return { ...item, buyIns: parseQuickPrices(valueOf(form,'buyIns')),
       opening: centsFrom(valueOf(form, 'opening'), { optional: true }),
       reserve: amountOf(form, 'reserve'), pauseUntil: valueOf(form, 'pauseUntil') ? requireDay(valueOf(form, 'pauseUntil')) : null, moneyLimit: centsFrom(valueOf(form, 'moneyLimit'), { optional: true }), limit: hours ? Number(hours) * 60 : null,
-      accent: valueOf(form, 'accent'), widgets: csvText(form, 'widgets') }
+      }
   },
   transaction(form) {
     const type = valueOf(form, 'type')

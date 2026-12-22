@@ -1,13 +1,8 @@
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, '.', 'VITE_')
-  const key = env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
-  if (key && !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) {
-    throw new Error('VITE_SUPABASE_PUBLISHABLE_KEY debe contener una clave publicable (sb_publishable_…).')
-  }
+export default defineConfig(() => {
   return {
     plugins: [
       react(),
@@ -19,9 +14,9 @@ export default defineConfig(({ mode }) => {
           name: 'diego.',
           short_name: 'diego.',
           lang: 'es-MX',
-          description: 'Agenda, rutinas personales, bienestar y estudio de póker',
-          theme_color: '#101114',
-          background_color: '#101114',
+          description: 'Agenda y finanzas personales',
+          theme_color: '#0b0c0d',
+          background_color: '#0b0c0d',
           display: 'standalone',
           start_url: '/',
           scope: '/',
@@ -33,7 +28,6 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           navigateFallback: '/index.html',
-          importScripts: ['/coach-push.js'],
           cleanupOutdatedCaches: true,
         },
       }),
