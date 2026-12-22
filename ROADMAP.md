@@ -100,3 +100,11 @@ Estas fases sustituyen las prioridades del primer roadmap. El importador sigue e
 
 ## Avance 1.0
 Hoy muestra la hora de CDMX y el descanso horario de la sesión iniciada con el cronómetro. La ventana se recalcula desde el reloj al volver a la pantalla. Mis rutinas permite preparar siete bases editables y revisar antes de aplicar. Sigue pendiente el planificador por dependencias, el selector global de zona y los avisos automáticos en segundo plano. El tiempo programado no demuestra que se haya realizado la actividad.
+
+## Mi espacio · diciembre de 2026
+
+Hoy muestra el próximo vencimiento abierto. Dinero reúne las cuentas personales, Universidad, Proyectos y Compras en una vista de carga diferida. La contabilidad de juego mantiene su propio libro. Las cuentas se valoran por moneda en centavos. El efectivo y las cuentas bancarias forman la liquidez. Los saldos iniciales de deuda se restan. Para pagar una tarjeta se usa una transferencia. El conversor solo presenta una estimación según la tasa introducida.
+
+Los pagos y compras son recordatorios independientes. Cerrarlos no modifica saldos. El presupuesto es un límite mensual por moneda y las metas muestran el saldo completo de una cuenta vinculada. La media de cada materia solo pondera evaluaciones registradas. Quedan pendientes CSV bancario, automatización de renovaciones, historial de patrimonio y archivos adjuntos.
+
+Los datos se guardan como documentos privados journal con lifeV1 dentro de diego_records mediante la misma RPC, RLS, revisión y cola. Una transferencia completa ocupa una fila. El resumen usa filas confirmadas. El JSON de Configuración incluye documentos y cola. Este formato requiere el esquema de la rama. Antes de promover, seguir STAGING.md, revisar permisos en la base de destino, comprobar el respaldo restaurado y verificar el acceso de dos usuarios aislados. Evitar clientes antiguos de esta rama que traten documentos como notas simples.

@@ -23,8 +23,9 @@ const ImportTournaments = lazy(() => import('./views/ImportTournaments.jsx').the
 const Sessions = lazy(() => import('./views/Sessions.jsx').then(({ Sessions }) => ({ default: Sessions })))
 const Lab = lazy(() => import('./views/Lab.jsx').then(({ Lab }) => ({ default: Lab })))
 
+const Life = lazy(() => import('./life/Life.jsx').then(({ Life }) => ({ default: Life })))
 const NAVIGATION = [
-  ['home', 'Hoy', 'home'], ['agenda', 'Agenda', 'sessions'], ['mental', 'Bienestar', 'mental'], ['poker', 'Póker', 'chart'],
+  ['home', 'Hoy', 'home'], ['life','Dinero','wallet'], ['agenda', 'Agenda', 'sessions'], ['mental', 'Bienestar', 'mental'], ['poker', 'Póker', 'chart'],
 ]
 const ACTIONS = [
   ['tournament', 'Registrar torneo', 'chart'], ['session', 'Registrar sesión', 'sessions'],
@@ -192,7 +193,14 @@ function Workspace({ user, onError }) {
   const rawRecords = snapshot?.records
   const privateRows = (rawRecords ?? []).filter(isPersonalDocument)
   const documents = Object.fromEntries(privateRows.map(row => [row.payload.personalDocument, row]))
-  const records = activeRecords(rawRecords ?? []).filter(row => !isPersonalDocument(row) && !(row.kind === 'journal' && row.payload.healthType)).sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+  const records = activeRecords(rawRecords ?? []).filter(row => !isPersonalDocument(row) && !(row.kind === 'journal' && (row.payload.healthType || row.payload.lifeV1))).sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+  const lifePending = pending.filter(p => p.p_payload.lifeV1)
+  const lifeRows = (rawRecords ?? []).filter(r => r.kind === 'journal' && r.payload.lifeV1)
+    .map(r => ({ ...r.payload.lifeV1, id:r.id, revision:r.revision, pending:lifePending.some(p=>p.p_id===r.id) }))
+    .sort((a,b)=> (b.due || '').localeCompare(a.due || ''))
+  const saveLife = (item,data) => save('journal', {
+    day:data.day || today, note:'Mi espacio', lifeV1:{type:item.type,...data},
+  },item.id ? {id:item.id,revision:item.revision}:undefined)
   const model = ledger(settings, records, snapshot?.sessions ?? [], snapshot?.origins ?? [])
   model.available = Boolean(snapshot?.records && snapshot?.sessions)
   if (!model.available) model.balance = null
@@ -328,8 +336,12 @@ function Workspace({ user, onError }) {
           {Object.keys(snapshot.errors).map((key) => <p key={key}>{({ sessions: 'Sesiones históricas', habits: 'Diario y hábitos anteriores', records: 'Registros de Diego', origins: 'Fechas de registro financiero' })[key]}</p>)}
           <button onClick={() => void workspace.refresh()}>Reintentar</button>
         </details>}
-        {['home', 'agenda'].includes(page) && <PersonalSpace session={timer.state} key={page} {...{ page, today, records, rawRecords, documents, pending, model, open, navigate }}
+        {['home', 'agenda'].includes(page) && <PersonalSpace lifeRows={lifeRows} session={timer.state} key={page} {...{ page, today, records, rawRecords, documents, pending, model, open, navigate }}
           conflicts={workspace.conflicts} settings={settings} saveBatch={workspace.saveBatch} initialDialog={subview === 'profile' ? 'profile' : null} initialView={settings.calendarView} />}
+        {page === 'life' && <Suspense fallback={<p>Abriendo…</p>}>
+          {lifePending.length>0 && <p className="notice" role="status">Cambios pendientes · {lifePending.length}. Los totales incluyen solo operaciones confirmadas.</p>}
+          <Life rows={lifeRows} today={today} save={saveLife} initial={subview} available={Boolean(rawRecords)} />
+        </Suspense>}
         {selected === 'poker' && <nav className="section-nav poker-navigation" aria-label="Área de póker">{pokerPages.map(([key, label]) =>
           <button key={key} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)}>{label}</button>)}</nav>}
         {page === 'poker' && <Dashboard origins={snapshot?.origins} {...{ today, model, settings, rate, records, totals, navigate, open, startNow }} />}

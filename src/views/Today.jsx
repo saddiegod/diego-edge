@@ -1,3 +1,4 @@
+import {upcoming,cash} from '../life/model.js'
 import { useEffect, useState } from 'react'
 import { pokerBreak } from '../domain/pokerBreak.js'
 import { cardNames, dayEntries, layoutOf } from '../domain/personal.js'
@@ -6,7 +7,7 @@ import { usd } from '../domain/finance.js'
 import { Card, Empty, Icon } from './ui.jsx'
 import { DayList } from './PersonalAgenda.jsx'
 
-export function Today({ session, today, records, documents, model, open, navigate, show, detail, update, pending }) {
+export function Today({ lifeRows, session, today, records, documents, model, open, navigate, show, detail, update, pending }) {
   const profile = documents.profile?.payload.data
   const layout = layoutOf(documents.layout?.payload.data)
   const entries = dayEntries(records, today)
@@ -21,6 +22,7 @@ export function Today({ session, today, records, documents, model, open, navigat
   const rest = pokerBreak(instant, session)
   const next = entries.find(e => e.state === 'started') ?? entries.find(e => e.state === 'pending' && e.time >= now)
     ?? entries.find(e => e.state === 'pending' && e.priority) ?? entries.find(e => e.state === 'pending')
+  const due = upcoming(lifeRows)[0]
   const state = records.find(r => r.kind === 'checkin' && r.payload.day === today)?.payload
   const journal = records.find(r => r.kind === 'journal' && r.payload.day === today)
   const format = new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
@@ -50,6 +52,10 @@ export function Today({ session, today, records, documents, model, open, navigat
       <button className="primary" disabled={next && pending.has(next.record.id)} onClick={() => !next ? show('routine') :
         next.record.payload.category === 'exercise' ? navigate('coach','activity:'+next.record.id+'/'+next.source) : next.state === 'started' ? detail(next) : update(next, { state: 'started' })}>{!next ? 'Elegir rutina' : next.record.payload.category === 'exercise' ? 'Abrir entrenamiento' : next.state === 'started' ? 'Ver actividad' : 'Comenzar actividad'} <Icon name="arrow" size={16} /></button>
     </section>
+    {due && <button className="due-next" onClick={()=>navigate('life',({project:'Proyectos',order:'Compras',bill:due.currency==='USD'?'USD':'Dinero'})[due.type])}>
+      <span>{due.due<=today?'Por revisar':'Próximamente'} · {due.due}</span>
+      <strong>{due.title} {due.amount!=null && cash(due.amount,due.currency)} ↗</strong></button>}
+    <div className="personal-links">{['Universidad','Proyectos','Compras'].map(label=><button key={label} onClick={()=>navigate('life',label)}>{label} ↗</button>)}</div>
     <div className="today-actions"><button onClick={() => navigate('coach')}><Icon name="time" />Entrenar</button><button onClick={() => open('activity')}><Icon name="plus" />Actividad</button><button onClick={() => show('routine')}><Icon name="sessions" />Mis rutinas</button>
       <button onClick={() => open('journal')}><Icon name="note" />Diario</button><button onClick={() => show('profile')}><Icon name="lock" />{profile ? 'Mi perfil' : 'Configurar mi perfil'}</button></div>
     <div className="today-cards">{layout.order.filter(key => !layout.hidden.includes(key)).map(key =>

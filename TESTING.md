@@ -79,3 +79,6 @@ La referencia 0.7 pasó las 37 pruebas de dominio, lint, build, PostgreSQL local
 Ejecutar `npm test`, `npm run lint`, `npm run build`, `npm run test:db` y `npm run test:browser`. Para conservar las capturas definir DIEGO_SCREENSHOTS. El navegador usa identidades de prueba y transporte simulado. La suite SQL ejecuta las migraciones en PostgreSQL aislado y comprueba permisos y reclamación de avisos.
 
 En Coach se comprueban la evaluación voluntaria, la pausa y recuperación tras recarga, la finalización, el registro único en agenda, peso, comidas, compras y lectura desde otra sesión de navegador. El reloj de prueba avanza sin depender de recibir un tick por segundo. Las vistas se comprueban a 390 y 1366 px. La entrega de Web Push con el iPhone bloqueado necesita una suscripción real y el emisor configurado en staging según NOTIFICATIONS.md.
+
+### Mi espacio
+Las pruebas de dominio en tests/life.test.mjs comprueban centavos, pagos de tarjeta, ahorro, flujo mensual, moneda, ponderaciones y vencimientos. La suite de navegador crea dos cuentas de prueba, transfiere entre ellas, recarga y comprueba los saldos individuales y el patrimonio. También registra una evaluación y verifica la nota requerida. DIEGO_SCREENSHOTS permite inspeccionar las vistas de 390 y 1366 px.

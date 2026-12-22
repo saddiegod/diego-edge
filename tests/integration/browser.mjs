@@ -1,3 +1,4 @@
+import {lifeBrowser} from './life.mjs'
 import { coachBrowser } from './coachBrowser.mjs'
 import { personalBrowser } from './personalBrowser.mjs'
 import { randomUUID } from 'node:crypto'
@@ -661,6 +662,7 @@ try {
   await db.close()
   db = await createTestDatabase({ seedLegacy: false })
   await coachBrowser({browser,mock,signIn,count,screenshots})
+  await lifeBrowser({browser,mock,signIn,primary,screenshots})
   assert.deepEqual(errors, [])
   console.log('Chromium: pantallas móvil/escritorio, acceso, flujos, persistencia en PostgreSQL local, sincronización entre perfiles, offline, 503, exportaciones y PWA pasan.')
 } finally {
